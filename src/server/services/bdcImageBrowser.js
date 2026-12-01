@@ -1,6 +1,6 @@
 'use strict';
 
-const collections = { landsat: 'landsat-2', 'sentinel-2': 'S2_L2A-1' };
+const { isCompatibleCollection } = require('./bdcCollectionPolicy');
 const identifier = value => typeof value === 'string' && /^[A-Za-z0-9_.-]{1,180}$/.test(value) && !['.', '..'].includes(value);
 const failure = (message, status = 400) => Object.assign(new Error(message), { status });
 
@@ -21,8 +21,8 @@ function date(value, year) {
 
 function parameters(campaign, point, query, paginated) {
     const config = campaign && campaign.bdcConfig;
-    if (!campaign || campaign.imagerySource !== 'bdc' || !config || config.collection !== collections[campaign.imageType]
-        || !collections[campaign.imageType] || !Array.isArray(config.profiles) || !config.profiles.some(identifier)) {
+    if (!campaign || campaign.imagerySource !== 'bdc' || !config || !isCompatibleCollection(campaign.imageType, config.collection)
+        || !Array.isArray(config.profiles) || !config.profiles.some(identifier)) {
         throw failure('Exploração BDC indisponível para esta campanha.', 404);
     }
     if (!point || point.campaign !== campaign._id || !Number.isFinite(point.lon) || !Number.isFinite(point.lat)
@@ -70,12 +70,25 @@ function covers(geometry, point) {
         && !polygon.slice(1).some(ring => ringPosition(ring, point.lon, point.lat) > 0));
 }
 
+function itemTimestamp(value) {
+    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}(?:T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d))?$/.test(value)) return NaN;
+    const day = value.slice(0, 10);
+    const midnight = Date.parse(day + 'T00:00:00Z');
+    if (!Number.isFinite(midnight) || new Date(midnight).toISOString().slice(0, 10) !== day) return NaN;
+    return Date.parse(value);
+}
+
 function presentItem(item, params, point) {
     if (!item || !identifier(item.id) || item.collection !== params.collection || !covers(item.geometry, point)) return null;
-    const timestamp = item.properties && typeof item.properties.datetime === 'string' ? Date.parse(item.properties.datetime) : NaN;
-    if (!Number.isFinite(timestamp) || timestamp < Date.parse(params.start + 'T00:00:00Z')
+    const properties = item.properties || {};
+    const instant = itemTimestamp(properties.datetime);
+    const timestamp = Number.isFinite(instant) ? instant : itemTimestamp(properties.start_datetime);
+    const hasInterval = !Number.isFinite(instant) && properties.end_datetime !== undefined;
+    const end = hasInterval ? itemTimestamp(properties.end_datetime) : timestamp;
+    if (!Number.isFinite(timestamp) || !Number.isFinite(end) || end < timestamp
+        || end < Date.parse(params.start + 'T00:00:00Z')
         || timestamp >= Date.parse(params.end + 'T00:00:00Z') + 86400000) return null;
-    const cloud = item.properties['eo:cloud_cover'];
+    const cloud = properties['eo:cloud_cover'];
     return { id: item.id, datetime: new Date(timestamp).toISOString(), cloudPercent: Number.isFinite(cloud) && cloud >= 0 && cloud <= 100 ? cloud : null };
 }
 

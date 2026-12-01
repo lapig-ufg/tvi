@@ -12,8 +12,11 @@ Application.controller('MosaicDialogController', function ($scope, $uibModalInst
 
     var bdcBrowser;
     $scope.imagerySource = { right: 'sentinel' };
+    var bdcCollection = config.bdcConfig && config.bdcConfig.collection;
+    var cbersCollection = typeof bdcCollection === 'string' && bdcCollection.length <= 180 &&
+        /^(?:CB\d[A-Z]?|CBERS\d?|mosaic-cbers\d[a-z]?)-[A-Za-z0-9_-]+$(?![\s\S])/.test(bdcCollection);
     $scope.bdcAvailable = config.imagerySource === 'bdc' && config.bdcConfig
-        && ['landsat-2', 'S2_L2A-1'].indexOf(config.bdcConfig.collection) !== -1
+        && (['landsat-2', 'S2_L2A-1'].indexOf(bdcCollection) !== -1 || cbersCollection)
         && $injector.has('bdcImageBrowserService');
     if ($scope.bdcAvailable) {
         bdcBrowser = $injector.get('bdcImageBrowserService').create({ pointId: point._id, year: $scope.year }, function (layer) {

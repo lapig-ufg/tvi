@@ -151,3 +151,69 @@ test('troca de sensor limpa composições incompatíveis e requer escolha do cat
     assert.equal(opened.$scope.bdcValidationError(), null);
     assert.equal(input.bdcConfig.selectionRevision, 7);
 });
+
+test('CBERS exige coleção, perfis e estratégia anunciados pelo catálogo', () => {
+    for (const id of ['CB2-CCD-1', 'CB2B-CCD-1', 'CB4-MUX-1', 'CB4A-WPM-1', 'CBERS-WFI-1']) {
+        const input = campaign({ imageType: 'cbers' });
+        Object.assign(input.bdcConfig, { collection: id, selectionStrategy: 'catalog_cloud' });
+        const entry = { id, profiles: catalog.collections[0].profiles, selectionStrategies: ['catalog_cloud'] };
+        assert.equal(validateBdcConfig(input, { collections: [entry] }).error, undefined);
+        assert.equal(validateBdcConfig(input, catalog).field, 'bdcConfig.collection');
+        assert.equal(validateBdcConfig(input, { collections: [{ ...entry, selectionStrategies: undefined }] }).field, 'bdcConfig.selectionStrategy');
+        assert.equal(validateBdcConfig(input, { collections: [{ ...entry, selectionStrategies: ['local_cloud'] }] }).field, 'bdcConfig.selectionStrategy');
+        input.bdcConfig.selectionStrategy = 'local_cloud';
+        assert.equal(validateBdcConfig(input, { collections: [{ ...entry, selectionStrategies: ['local_cloud'] }] }).error, undefined);
+        input.bdcConfig.profiles = ['missing'];
+        assert.equal(validateBdcConfig(input, { collections: [{ ...entry, selectionStrategies: ['local_cloud'] }] }).field, 'bdcConfig.profiles');
+    }
+});
+
+test('estratégia explícita do catálogo restringe também sensores legados', () => {
+    const input = campaign();
+    const restricted = { collections: [{ ...catalog.collections[0], selectionStrategies: ['local_unusable'] }] };
+    assert.equal(validateBdcConfig(input, restricted).field, 'bdcConfig.selectionStrategy');
+});
+
+test('CBERS não assume capacidades ausentes nem altera estratégia ou revisão silenciosamente', () => {
+    const input = campaign({ imageType: 'cbers' });
+    Object.assign(input.bdcConfig, { collection: 'CB4-MUX-1', selectionStrategy: 'local_cloud', selectionRevision: 4 });
+    const entry = { id: input.bdcConfig.collection, profiles: catalog.collections[0].profiles };
+    for (const strategies of [undefined, null, [], 'local_cloud', ['local_unusable'], ['catalog_cloud']]) {
+        const result = validateBdcConfig(input, { collections: [{ ...entry, selectionStrategies: strategies }] }, input);
+        assert.equal(result.field, 'bdcConfig.selectionStrategy');
+        assert.equal(input.bdcConfig.selectionStrategy, 'local_cloud');
+        assert.equal(input.bdcConfig.selectionRevision, 4);
+    }
+    const available = { collections: [{ ...entry, selectionStrategies: ['local_cloud', 'catalog_cloud'] }] };
+    assert.equal(validateBdcConfig(input, available, input).value.bdcConfig.selectionRevision, 4);
+    const changed = structuredClone(input);
+    changed.bdcConfig.selectionStrategy = 'catalog_cloud';
+    assert.equal(validateBdcConfig(changed, available, input).value.bdcConfig.selectionRevision, 5);
+    assert.equal(validateBdcConfig({ ...changed, imageType: 'landsat' }, available).field, 'bdcConfig.collection');
+});
+
+test('CBERS exige fonte BDC na criação e na edição parcial da campanha', () => {
+    const previous = campaign({ imageType: 'cbers' });
+    for (const imagerySource of [undefined, null, '']) {
+        const created = validateBdcConfig({ imageType: 'cbers', imagerySource }, null);
+        assert.equal(created.field, 'imagerySource');
+        assert.match(created.error, /CBERS.*BDC/);
+        const updated = validateBdcConfig({ imagerySource }, null, previous);
+        assert.equal(updated.field, 'imagerySource');
+        assert.match(updated.error, /CBERS.*BDC/);
+    }
+    assert.equal(validateBdcConfig({ imageType: 'cbers' }, null, { imageType: 'landsat' }).field, 'imagerySource');
+    assert.equal(validateBdcConfig({ imagerySource: null, imageType: 'landsat' }, null, previous).error, undefined);
+});
+
+
+test('mosaicos CBERS exigem catálogo e permitem somente catalog_cloud', () => {
+    for (const id of ['mosaic-cbers4a-paraiba-3m-1', 'mosaic-cbers4-brazil-3m-1']) {
+        const input = campaign({ imageType: 'cbers' });
+        Object.assign(input.bdcConfig, { collection: id, selectionStrategy: 'catalog_cloud' });
+        const available = { collections: [{ id, profiles: catalog.collections[0].profiles, selectionStrategies: ['local_cloud', 'catalog_cloud'] }] };
+        assert.equal(validateBdcConfig(input, available).error, undefined);
+        input.bdcConfig.selectionStrategy = 'local_cloud';
+        assert.equal(validateBdcConfig(input, available).field, 'bdcConfig.selectionStrategy');
+    }
+});

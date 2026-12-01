@@ -1,5 +1,6 @@
 'use strict';
 const crypto = require('crypto');
+const { isSupportedCollection } = require('./bdcCollectionPolicy');
 const identifier = /^[A-Za-z0-9_.-]{1,180}$/;
 const jobIdentifier = /^[a-f0-9]{64}$/;
 
@@ -9,14 +10,15 @@ function identity(campaign, point, year, period) {
         || !Number.isInteger(year) || year < Number(campaign.initialYear) || year > Number(campaign.finalYear)
         || !['DRY', 'WET'].includes(period) || !Number.isFinite(point.lon) || !Number.isFinite(point.lat)
         || Math.abs(point.lon) > 180 || Math.abs(point.lat) > 80
-        || !['landsat-2', 'S2_L2A-1'].includes(config.collection)
+        || !isSupportedCollection(config.collection)
+        || config.collection.startsWith('mosaic-cbers') && config.selectionStrategy !== 'catalog_cloud'
         || !Number.isSafeInteger(config.selectionRevision) || config.selectionRevision < 1
         || !Number.isFinite(config.bufferRadiusM) || config.bufferRadiusM < 100 || config.bufferRadiusM > 5000
-        || !['local_cloud', 'local_unusable'].includes(config.selectionStrategy)) {
+        || !['local_cloud', 'local_unusable', 'catalog_cloud'].includes(config.selectionStrategy)) {
         throw Object.assign(new Error('Ponto ou período BDC inválido.'), { status: 400 });
     }
     const params = { collection: config.collection, lon: point.lon, lat: point.lat,
-        radius_m: config.bufferRadiusM, criterion: config.selectionStrategy === 'local_unusable' ? 'unusable' : 'cloud',
+        radius_m: config.bufferRadiusM, criterion: config.selectionStrategy === 'catalog_cloud' ? 'catalog_cloud' : config.selectionStrategy === 'local_unusable' ? 'unusable' : 'cloud',
         start: year + (period === 'WET' ? '-01-01' : '-06-01'), end: year + (period === 'WET' ? '-04-30' : '-10-30') };
     const key = JSON.stringify([campaign._id, point._id, config.selectionRevision, year, period, params]);
     return { _id: crypto.createHash('sha256').update(key).digest('hex'), kind: 'selection', campaignId: campaign._id,

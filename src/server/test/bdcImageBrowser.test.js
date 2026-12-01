@@ -187,3 +187,64 @@ test('cache de metadados não dispensa autorização nem perfil atual a cada til
     assert.equal(f.calls.filter(call => call === 'tile').length, 1);
     assert.equal(f.calls.filter(call => call === 'detail').length, 1);
 });
+
+test('exploração CBERS usa coleção dinâmica e data inicial de cubos sem datetime', async () => {
+    for (const id of ['CB2-CCD-1', 'CB2B-CCD-1', 'CB4-MUX-1', 'CB4A-WPM-1', 'CBERS4-WFI-1']) {
+        const cbers = { ...campaign, imageType: 'cbers', bdcConfig: { ...campaign.bdcConfig, collection: id } };
+        const f = setup({ item: { collection: id, properties: { datetime: null, start_datetime: '2020-08-01T00:00:00Z', end_datetime: '2020-08-31T23:59:59Z' } } });
+        f.detail.collection.id = id;
+        const result = await f.service.search(cbers, point, { year: '2020' });
+        assert.equal(result.items[0].datetime, '2020-08-01T00:00:00.000Z');
+        assert.equal(result.items[0].cloudPercent, null);
+        assert.equal((await f.service.detail(cbers, point, 'scene', { year: '2020' })).id, 'scene');
+        await f.service.tile(cbers, point, 'scene', 'natural', ['6', '1', '2'], { year: '2020' });
+        assert.equal(f.calls.find(call => call[0] === 'tile')[1], id);
+        await assert.rejects(f.service.search({ ...cbers, imageType: 'landsat' }, point, { year: '2020' }), { status: 404 });
+    }
+});
+
+test('datas ausentes ou inválidas não inventam aquisições e datetime válido tem precedência', async () => {
+    for (const [properties, expected] of [
+        [{ datetime: '2020-08-02T00:00:00Z', start_datetime: '2020-08-01T00:00:00Z' }, '2020-08-02T00:00:00.000Z'],
+        [{ datetime: 'invalid', start_datetime: '2020-08-01T00:00:00Z' }, '2020-08-01T00:00:00.000Z'],
+        [{ start_datetime: '2020-08-01T00:00:00Z' }, '2020-08-01T00:00:00.000Z'],
+        [{ datetime: null, start_datetime: 'invalid' }, null],
+        [{ end_datetime: '2020-08-31T00:00:00Z' }, null],
+        [{ start_datetime: '2019-12-01T00:00:00Z' }, null],
+        [{}, null]
+    ]) {
+        const f = setup({ item: { properties } });
+        const result = await f.service.search(campaign, point, { year: '2020' });
+        assert.equal(result.items[0]?.datetime || null, expected);
+    }
+});
+
+test('compostos são incluídos por sobreposição do intervalo na busca, detalhe e tile', async () => {
+    const query = { year: '2020', period: 'CUSTOM', start: '2020-02-01', end: '2020-02-29' };
+    const f = setup({ item: { properties: { datetime: null, start_datetime: '2020-01-01T00:00:00Z', end_datetime: '2020-02-28T23:59:59Z' } } });
+    assert.equal((await f.service.search(campaign, point, query)).items.length, 1);
+    assert.equal((await f.service.detail(campaign, point, 'scene', query)).datetime, '2020-01-01T00:00:00.000Z');
+    await f.service.tile(campaign, point, 'scene', 'natural', ['6', '1', '2'], query);
+    assert.equal(f.calls.filter(call => call[0] === 'tile').length, 1);
+});
+
+test('intervalos rejeitam datas inválidas, ordem invertida e ausência de sobreposição', async () => {
+    const query = { year: '2020', period: 'CUSTOM', start: '2020-02-01', end: '2020-02-29' };
+    for (const [start, end, expected] of [
+        ['2020-01-01T00:00:00Z', '2020-02-01T00:00:00Z', 1],
+        ['2020-02-29T23:59:59Z', '2020-03-01T00:00:00Z', 1],
+        ['2020-03-01T00:00:00Z', '2020-03-02T00:00:00Z', 0],
+        ['2020-01-01T00:00:00Z', '2020-01-31T23:59:59Z', 0],
+        ['2020-02-15T00:00:00Z', '2020-02-14T00:00:00Z', 0],
+        ['2020-02-01T00:00:00Z', 'invalid', 0],
+        ['invalid', '2020-02-28T00:00:00Z', 0],
+        ['2020-02-01T00:00:00Z', '2020-02-30T00:00:00Z', 0],
+        ['2020-02-30T00:00:00Z', '2020-03-02T00:00:00Z', 0],
+        [null, '2020-02-28T00:00:00Z', 0]
+    ]) {
+        const f = setup({ item: { properties: { datetime: null, start_datetime: start, end_datetime: end } } });
+        assert.equal((await f.service.search(campaign, point, query)).items.length, expected, String(start) + '/' + end);
+    }
+    const f = setup({ item: { properties: { datetime: '2020-01-01T00:00:00Z', start_datetime: '2020-01-01T00:00:00Z', end_datetime: '2020-02-28T00:00:00Z' } } });
+    assert.equal((await f.service.search(campaign, point, query)).items.length, 0);
+});

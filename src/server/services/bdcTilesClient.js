@@ -1,5 +1,7 @@
 'use strict';
 
+const { isSupportedCollection } = require('./bdcCollectionPolicy');
+
 function create(transport, credentials) {
     async function request(method, url, data, authenticated, options) {
         const config = Object.assign({ method, url, data, timeout: 15000, maxRedirects: 0 }, options);
@@ -33,7 +35,7 @@ function create(transport, credentials) {
     return {
         getCatalog() { return request('get', '/api/bdc/collections'); },
         async searchImages(params) {
-            if (!params || !['landsat-2', 'S2_L2A-1'].includes(params.collection)
+            if (!params || !isSupportedCollection(params.collection)
                 || !Array.isArray(params.bbox) || params.bbox.length !== 4 || !params.bbox.every(Number.isFinite)
                 || ![params.start, params.end].every(value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value))
                 || !Number.isInteger(params.page) || params.page < 1 || params.page > 1000
@@ -47,7 +49,7 @@ function create(transport, credentials) {
             });
         },
         async getItem(collection, item) {
-            if (!['landsat-2', 'S2_L2A-1'].includes(collection)
+            if (!isSupportedCollection(collection)
                 || typeof item !== 'string' || !/^[A-Za-z0-9_.-]{1,180}$/.test(item) || ['.', '..'].includes(item)) {
                 throw Object.assign(new Error('Aquisição BDC inválida.'), { status: 400 });
             }
@@ -56,7 +58,7 @@ function create(transport, credentials) {
         },
         createJob(params) { return request('post', '/api/bdc/selection-jobs', params, true); },
         async getTile(collection, item, profile, z, x, y) {
-            if (!['landsat-2', 'S2_L2A-1'].includes(collection)
+            if (!isSupportedCollection(collection)
                 || ![item, profile].every(value => typeof value === 'string' && /^[A-Za-z0-9_.-]{1,180}$/.test(value) && !['.', '..'].includes(value))
                 || ![z, x, y].every(Number.isSafeInteger) || z < 6 || z > 18 || x < 0 || y < 0 || x >= 2 ** z || y >= 2 ** z) {
                 throw Object.assign(new Error('Tile BDC inválido.'), { status: 400 });

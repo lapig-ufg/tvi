@@ -83,3 +83,101 @@ test('proxy mantém indicação de espera sem transformar capacidade ocupada em 
     assert.equal(response.headers.get('retry-after'), '2');
     assert.equal(response.headers.get('cache-control'), 'no-store');
 });
+
+test('presenter CBERS preserva slots e separa qualidade local de cobertura da cena', async t => {
+    const f = await fixture(t);
+    const saved = f.selections.docs.get(f.saved._id);
+    saved.params.collection = 'CB4A-WPM-1';
+    saved.params.criterion = 'catalog_cloud';
+    saved.result.criterion = 'catalog_cloud';
+    const row = saved.result.rows[0];
+    row.quality_source = 'catalog';
+    row.scene_cloud_pct = 12;
+    row.cloud_pct = null;
+    const response = await f.get('/service/points/p/bdc-selections?selectionId=' + saved._id);
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.selectionCriterion, 'catalog_cloud');
+    for (const side of ['local', 'global']) {
+        assert.equal(body[side].qualitySource, 'catalog');
+        assert.equal(body[side].selectionCriterion, side === 'global' ? 'catalog_cloud' : undefined);
+        assert.equal(body[side].sceneCloudPercent, 12);
+        assert.equal(body[side].cloudPercent, null);
+        assert.match(body[side].tiles.natural, new RegExp('/' + side + '/natural/'));
+        assert.equal((await f.get('/service/bdc/tiles/' + saved._id + '/' + side + '/natural/6/1/2.png')).status, 200);
+    }
+    assert.equal(f.calls[0][0], 'CB4A-WPM-1');
+    for (const quality of ['date', 'local_cmask']) {
+        row.quality_source = quality;
+        row.scene_cloud_pct = null;
+        const next = await (await f.get('/service/points/p/bdc-selections?selectionId=' + saved._id)).json();
+        assert.equal(next.local.qualitySource, quality);
+        assert.equal(next.local.sceneCloudPercent, null);
+    }
+    saved.params.collection = 'CB4-../private';
+    assert.equal((await f.get('/service/bdc/tiles/' + saved._id + '/local/natural/6/1/2.png')).status, 404);
+});
+
+test('presenter legado não inventa metadados de qualidade', async t => {
+    const f = await fixture(t);
+    const body = await (await f.get('/service/points/p/bdc-selections?selectionId=' + f.saved._id)).json();
+    assert.equal(Object.hasOwn(body.local, 'qualitySource'), false);
+    assert.equal(Object.hasOwn(body.local, 'sceneCloudPercent'), false);
+    assert.equal(Object.hasOwn(body.global, 'qualitySource'), false);
+    assert.equal(body.global.selectionCriterion, 'catalog_cloud');
+    assert.equal(Object.hasOwn(body, 'selectionCriterion'), false);
+    assert.equal(body.local.cloudPercent, 3);
+    assert.equal(body.local.unusablePercent, 5);
+});
+
+test('presenter aceita somente cobertura de cena numérica finita entre zero e cem', async t => {
+    const f = await fixture(t);
+    const row = f.selections.docs.get(f.saved._id).result.rows[0];
+    for (const [value, expected] of [[0, 0], [100, 100], [-1, null], [101, null], ['12', null], [NaN, null], [Infinity, null]]) {
+        row.scene_cloud_pct = value;
+        const body = await (await f.get('/service/points/p/bdc-selections?selectionId=' + f.saved._id)).json();
+        assert.equal(body.local.sceneCloudPercent, expected);
+        assert.equal(body.local.cloudPercent, 3);
+    }
+});
+
+
+test('presenter expõe criterion do Tiles e mantém compatibilidade com selection_criterion', async t => {
+    const f = await fixture(t);
+    const result = f.selections.docs.get(f.saved._id).result;
+    for (const criterion of ['cloud', 'unusable', 'catalog_cloud']) {
+        result.criterion = criterion;
+        const body = await (await f.get('/service/points/p/bdc-selections?selectionId=' + f.saved._id)).json();
+        assert.equal(body.selectionCriterion, criterion);
+    }
+    delete result.criterion;
+    result.selection_criterion = 'cloud';
+    const legacy = await (await f.get('/service/points/p/bdc-selections?selectionId=' + f.saved._id)).json();
+    assert.equal(legacy.selectionCriterion, 'cloud');
+    result.criterion = 'catalog_cloud';
+    const current = await (await f.get('/service/points/p/bdc-selections?selectionId=' + f.saved._id)).json();
+    assert.equal(current.selectionCriterion, 'catalog_cloud');
+});
+
+
+test('seleção global por nuvem da cena não herda o critério local da máscara', async t => {
+    const f = await fixture(t);
+    const result = f.selections.docs.get(f.saved._id).result;
+    result.criterion = 'cloud';
+    Object.assign(result.rows[0], { quality_source: 'local_cmask', selection_criterion: 'cloud', scene_cloud_pct: 40 });
+    result.best_global_id = 'global-scene';
+    result.rows.push({ ...result.rows[0], id: 'global-scene', cloud_pct: 20, unusable_pct: 25, scene_cloud_pct: 2 });
+    const body = await (await f.get('/service/points/p/bdc-selections?selectionId=' + f.saved._id)).json();
+    assert.equal(body.selectionCriterion, 'cloud');
+    assert.equal(body.local.itemId, 'scene');
+    assert.equal(body.local.qualitySource, 'local_cmask');
+    assert.equal(body.local.selectionCriterion, 'cloud');
+    assert.equal(body.local.sceneCloudPercent, 40);
+    assert.equal(body.global.itemId, 'global-scene');
+    assert.equal(body.global.qualitySource, 'local_cmask');
+    assert.equal(body.global.selectionCriterion, 'catalog_cloud');
+    assert.equal(body.global.sceneCloudPercent, 2);
+    assert.equal(body.global.cloudPercent, 20);
+    assert.equal(body.global.unusablePercent, 25);
+    assert.match(body.global.tiles.natural, /\/global\/natural\//);
+});

@@ -216,32 +216,37 @@
                         >
                             <option value="landsat">Landsat</option>
                             <option value="sentinel-2">Sentinel-2</option>
+                            <option value="cbers" ng-disabled="bdc.source !== 'bdc'">CBERS</option>
                             <option value="planet" ng-disabled="bdc.source === 'bdc'">Planet</option>
                             <option value="wms" ng-disabled="bdc.source === 'bdc'">WMS (Web Map Service)</option>
                             <option value="wayback" ng-disabled="bdc.source === 'bdc'">Esri Wayback (imagens históricas de alta resolução)</option>
                         </select>
                     </div>
+                    <p ng-if="bdc.sourceNotice" role="status">{{bdc.sourceNotice | i18n}}</p>
                     <div class="form-section" ng-if="bdc.source === 'bdc'">
                         <h4 class="section-title">Seleção e composições BDC</h4>
-                        <p>O BDC seleciona uma cena por ponto, ano e período usando a qualidade local. A melhor cena disponível ainda pode conter nuvens.</p>
+                        <p>{{ 'BDC.SELECTION_HELP' | i18n }}</p>
                         <p ng-if="bdc.loading" role="status">Carregando o catálogo BDC...</p>
                         <p ng-if="bdc.error" class="text-danger" role="alert">{{bdc.error}}</p>
                         <button type="button" class="btn-add" ng-click="loadBdcCatalog()" ng-disabled="bdc.loading">Recarregar catálogo</button>
                         <div class="form-group">
                             <label for="campaign-bdc-collection" class="form-label">Coleção do sensor</label>
-                            <input id="campaign-bdc-collection" class="form-input" type="text" ng-model="campaign.bdcConfig.collection" readonly />
-                        </div>
-                        <div class="form-group">
-                            <label for="campaign-bdc-strategy" class="form-label">Critério de qualidade local</label>
-                            <select id="campaign-bdc-strategy" class="form-select" ng-model="campaign.bdcConfig.selectionStrategy">
-                                <option value="local_cloud">Menor cobertura de nuvens</option>
-                                <option value="local_unusable">Menor área inutilizável</option>
+                            <select id="campaign-bdc-collection" class="form-select" ng-model="campaign.bdcConfig.collection"
+                                ng-change="onBdcCollectionChange()" ng-disabled="bdc.loading"
+                                ng-options="entry.id as ((entry.title || entry.id) + ' (' + entry.id + ')') for entry in bdcCollectionOptions()">
+                                <option value="">{{ 'BDC.SELECT_COLLECTION' | i18n }}</option>
                             </select>
                         </div>
                         <div class="form-group">
-                            <label for="campaign-bdc-radius" class="form-label">Raio de avaliação da qualidade (metros)</label>
+                            <label for="campaign-bdc-strategy" class="form-label">{{ 'BDC.SELECTION_CRITERION' | i18n }}</label>
+                            <select id="campaign-bdc-strategy" class="form-select" ng-model="campaign.bdcConfig.selectionStrategy">
+                                <option ng-repeat="strategy in bdcStrategies() track by strategy" value="{{strategy}}">{{ ('BDC.STRATEGY_' + strategy) | i18n }}</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="campaign-bdc-radius" class="form-label">{{ (campaign.bdcConfig.selectionStrategy === 'catalog_cloud' ? 'BDC.COVERAGE_RADIUS' : 'BDC.QUALITY_RADIUS') | i18n }}</label>
                             <input id="campaign-bdc-radius" class="form-input" type="number" min="100" max="5000" ng-model="campaign.bdcConfig.bufferRadiusM" />
-                            <small class="form-help">Entre 100 e 5.000 metros. Este raio não altera o marcador da amostra no mapa.</small>
+                            <small class="form-help">{{ (campaign.bdcConfig.selectionStrategy === 'catalog_cloud' ? 'BDC.COVERAGE_RADIUS_HELP' : 'BDC.QUALITY_RADIUS_HELP') | i18n }}</small>
                         </div>
                         <div class="form-group">
                             <label class="form-label">Composições disponíveis</label>

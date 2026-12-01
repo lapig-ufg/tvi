@@ -1,4 +1,5 @@
 'use strict';
+const { isSupportedCollection } = require('../services/bdcCollectionPolicy');
 const selectionIdPattern = /^[a-f0-9]{64}$/;
 const identifierPattern = /^[A-Za-z0-9_.-]{1,180}$/;
 
@@ -18,17 +19,32 @@ module.exports = function (app) {
             availableProfiles(selection, row).forEach(profile => {
                 tiles[profile] = '/service/bdc/tiles/' + selection._id + '/' + side + '/' + encodeURIComponent(profile) + '/{z}/{x}/{y}.png';
             });
-            return { itemId: id, datetime: row.datetime, cloudPercent: row.cloud_pct,
+            const image = { itemId: id, datetime: row.datetime, cloudPercent: row.cloud_pct,
                 unusablePercent: row.unusable_pct, tiles };
+            if (['catalog', 'date', 'local_cmask'].includes(row.quality_source)) image.qualitySource = row.quality_source;
+            if (Object.prototype.hasOwnProperty.call(row, 'scene_cloud_pct')) {
+                image.sceneCloudPercent = Number.isFinite(row.scene_cloud_pct) && row.scene_cloud_pct >= 0
+                    && row.scene_cloud_pct <= 100 ? row.scene_cloud_pct : null;
+            }
+            if (['cloud', 'unusable', 'catalog_cloud'].includes(row.selection_criterion)) image.selectionCriterion = row.selection_criterion;
+            if (side === 'global') {
+                image.selectionCriterion = 'catalog_cloud';
+            }
+            return image;
         }
         const local = acquisition(result.best_local_id, 'local');
         const profiles = local ? availableProfiles(selection, (result.rows || []).find(row => row.id === result.best_local_id)) : availableProfiles(selection);
-        return { id: selection._id, state: selection.state, revision: selection.revision,
+        const presented = { id: selection._id, state: selection.state, revision: selection.revision,
             year: selection.year, period: selection.period, startDate: selection.params.start,
             endDate: selection.params.end, lon: selection.params.lon, lat: selection.params.lat,
             local, global: acquisition(result.best_global_id, 'global'),
             profiles: profiles.map(id => ({ id, label: id })), retryAfterSeconds: 3,
             retryable: !!(selection.error && selection.error.retryable), error: selection.error && selection.error.code };
+        const criterion = result.criterion === undefined ? result.selection_criterion : result.criterion;
+        if (['cloud', 'unusable', 'catalog_cloud'].includes(criterion)) {
+            presented.selectionCriterion = criterion;
+        }
+        return presented;
     }
     function failure(res, error) {
         const status = [400, 401, 403, 404, 409, 422, 429, 502, 503].includes(error.status) ? error.status : 503;
@@ -80,7 +96,7 @@ module.exports = function (app) {
             const id = result[p.side === 'local' ? 'best_local_id' : 'best_global_id'];
             const row = (result.rows || []).find(value => value.id === id && value.eligible);
             if (selected.state !== 'ready' || result.complete !== true || !row || !identifierPattern.test(id)
-                || ['.', '..'].includes(id) || !['landsat-2', 'S2_L2A-1'].includes(selected.params.collection)
+                || ['.', '..'].includes(id) || !isSupportedCollection(selected.params.collection)
                 || !availableProfiles(selected, row).includes(p.profile)) return res.status(404).json({ error: 'Imagem ou composição indisponível.' });
             const data = await app.services.bdcTilesClient.getTile(selected.params.collection, id, p.profile, ...xyz);
             await context(req, selected.pointId, selected.campaignId);

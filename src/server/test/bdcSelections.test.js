@@ -89,3 +89,31 @@ test('resposta failed anterior à retentativa não sobrescreve trabalho reinicia
  await oldRequest;
  assert.equal((await col.findOne({ _id: initial._id })).state, 'pending');
 });
+
+test('identidade CBERS encaminha critério explícito e preserva hashes legados', async () => {
+    assert.equal(identity(campaign, point, 2020, 'DRY')._id, '3e92a8a67f31c0472dea64e07cb699d928e4fbfbc1012a54032951ed6e2c4363');
+    assert.equal(identity({ ...campaign, bdcConfig: { ...campaign.bdcConfig, selectionStrategy: 'local_unusable' } }, point, 2020, 'DRY')._id,
+        'eb3b35b100bc159613e1d35faf97a0302015ea4ace932e8fd85ddc06266fd663');
+    const cbers = { ...campaign, imageType: 'cbers', bdcConfig: { ...campaign.bdcConfig, collection: 'CB4A-WPM-1', selectionStrategy: 'catalog_cloud' } };
+    const seed = identity(cbers, point, 2020, 'DRY');
+    assert.equal(seed.params.criterion, 'catalog_cloud');
+    const calls = [];
+    const service = create(collection(), { createJob: async params => { calls.push(params); return ready(); } });
+    assert.equal((await service.resolve(cbers, point, 2020, 'DRY', true)).state, 'ready');
+    assert.equal(calls[0].criterion, 'catalog_cloud');
+    assert.equal(calls[0].collection, 'CB4A-WPM-1');
+    cbers.bdcConfig.selectionStrategy = 'local_cloud';
+    assert.equal(identity(cbers, point, 2020, 'DRY').params.criterion, 'cloud');
+    assert.notEqual(identity(cbers, point, 2020, 'DRY')._id, seed._id);
+    cbers.bdcConfig.collection = 'CB4-../secret';
+    assert.throws(() => identity(cbers, point, 2020, 'DRY'), { status: 400 });
+});
+
+test('identidade de mosaico CBERS aceita somente seleção pelo catálogo', () => {
+    const cbers = { ...campaign, imageType: 'cbers', bdcConfig: { ...campaign.bdcConfig,
+        collection: 'mosaic-cbers4a-paraiba-3m-1', selectionStrategy: 'catalog_cloud' } };
+    assert.equal(identity(cbers, point, 2020, 'DRY').params.criterion, 'catalog_cloud');
+    for (const selectionStrategy of ['local_cloud', 'local_unusable']) {
+        assert.throws(() => identity({ ...cbers, bdcConfig: { ...cbers.bdcConfig, selectionStrategy } }, point, 2020, 'DRY'), { status: 400 });
+    }
+});

@@ -89,3 +89,48 @@ test('exploração consulta STAC por caminhos fixos sem credenciais nem URLs ext
     await assert.rejects(client.getItem('outra', 'scene'), { status: 400 });
     assert.equal(calls.length, 2);
 });
+
+test('transporte aceita a família CBERS limitada sem permitir coleções arbitrárias', async () => {
+    const calls = [];
+    const client = factory.create({ request: async config => { calls.push(config); return { data: {} }; } });
+    const search = collection => ({ collection, bbox: [-50, -4, -49, -3], start: '2020-01-01', end: '2020-12-31', page: 1, limit: 12, maxCloud: 100 });
+    for (const id of ['CB2-CCD-1', 'CB2B-CCD-1', 'CB4-MUX-1', 'CB4A-WPM-1', 'CBERS4-WFI-1']) {
+        await client.searchImages(search(id));
+        await client.getItem(id, 'scene');
+        await client.getTile(id, 'scene', 'natural', 6, 1, 2);
+    }
+    assert.equal(calls.length, 15);
+    for (const id of ['CB4', 'CB4-../secret', 'CB4-%2f', 'CB4-A?x=1', 'CB4-A\n', 'OTHER-1', 'cb4-MUX-1', 'CB44-MUX-1', 'CB4-' + 'A'.repeat(180), null, {}]) {
+        await assert.rejects(client.searchImages(search(id)), { status: 400 });
+        await assert.rejects(client.getItem(id, 'scene'), { status: 400 });
+        await assert.rejects(client.getTile(id, 'scene', 'natural', 6, 1, 2), { status: 400 });
+    }
+    assert.equal(calls.length, 15);
+});
+
+test('identificadores CBERS seguem família genérica ASCII com limite estrito de 180 caracteres', async () => {
+    const calls = [];
+    const client = factory.create({ request: async config => { calls.push(config); return { data: {} }; } });
+    for (const id of ['CB9-MUX-1', 'CB9Z-_1', 'CBERS9-A_b-1', 'CB4-' + 'A'.repeat(176)]) {
+        await client.getItem(id, 'scene');
+    }
+    assert.equal(calls.length, 4);
+    for (const id of ['CB4-MUX.1', 'CB4-A\n', 'CB4-A\r\n', 'CB4-A\r', 'CB4-A\u2028', 'CB4-A\u2029', 'CB٤-A', 'CB4-', 'CB4-' + 'A'.repeat(177)]) {
+        await assert.rejects(client.getItem(id, 'scene'), { status: 400 });
+    }
+    assert.equal(calls.length, 4);
+});
+
+test('mosaicos CBERS usam os mesmos caminhos seguros de busca, item e tile', async () => {
+    const calls = [];
+    const client = factory.create({ request: async config => { calls.push(config); return { data: {} }; } });
+    for (const collection of ['mosaic-cbers4a-paraiba-3m-1', 'mosaic-cbers4-brazil-3m-1']) {
+        await client.searchImages({ collection, bbox: [-50, -4, -49, -3], start: '2020-01-01', end: '2020-12-31', page: 1, limit: 12, maxCloud: 100 });
+        await client.getItem(collection, 'scene');
+        await client.getTile(collection, 'scene', 'catalog-visual', 6, 1, 2);
+    }
+    assert.equal(calls.length, 6);
+    for (const id of ['mosaic-cbers4A-brazil-1', 'mosaic-cbers44-brazil-1', 'mosaic-cbers4-a.b', 'mosaic-cbers4-a\n', 'mosaic-cbers4-../x', 'mosaic-cbers4-' + 'a'.repeat(168)]) {
+        await assert.rejects(client.getItem(id, 'scene'), { status: 400 });
+    }
+});

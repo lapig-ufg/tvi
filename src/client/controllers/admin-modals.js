@@ -1602,14 +1602,43 @@ Application.controller('CampaignFormModalController', function ($scope, $uibModa
     var bdcCollections = { landsat: 'landsat-2', 'sentinel-2': 'S2_L2A-1' };
     $scope.bdc = { source: campaign.imagerySource === 'bdc' ? 'bdc' : 'legacy', loading: false, error: null, collections: [] };
 
+    function isCbersCollection(id) {
+        return typeof id === 'string' && id.length <= 180 &&
+            /^(?:CB\d[A-Z]?|CBERS\d?|mosaic-cbers\d[a-z]?)-[A-Za-z0-9_-]+$(?![\s\S])/.test(id);
+    }
+
+    function collectionStrategies(collection) {
+        if (!collection) return [];
+        var cbers = isCbersCollection(collection.id);
+        var supported = cbers ? (collection.id.indexOf('mosaic-cbers') === 0 ? ['catalog_cloud'] : ['local_cloud', 'catalog_cloud'])
+            : ['local_cloud', 'local_unusable'];
+        if (collection.selectionStrategies === undefined) return cbers ? [] : supported;
+        if (!Array.isArray(collection.selectionStrategies)) return [];
+        return supported.filter(function (strategy) { return collection.selectionStrategies.indexOf(strategy) !== -1; });
+    }
+
+    $scope.bdcCollectionOptions = function () {
+        return $scope.bdc.collections.filter(function (entry) {
+            return entry && (campaign.imageType === 'cbers' ? isCbersCollection(entry.id) : entry.id === bdcCollections[campaign.imageType]) &&
+                Array.isArray(entry.profiles) && entry.profiles.length && collectionStrategies(entry).length;
+        });
+    };
+
+    $scope.bdcStrategies = function () {
+        var config = campaign.bdcConfig;
+        return collectionStrategies(config && $scope.bdcCollectionOptions().find(function (entry) { return entry.id === config.collection; }));
+    };
+
     $scope.bdcProfiles = function () {
         var config = campaign.bdcConfig;
         var collection = config && $scope.bdc.collections.find(function (entry) { return entry.id === config.collection; });
         return collection && Array.isArray(collection.profiles) ? collection.profiles : [];
     };
 
+    var initializeBdcProfile = false;
     function prepareBdcConfig() {
         if (!campaign.bdcConfig) {
+            initializeBdcProfile = true;
             campaign.bdcConfig = { schemaVersion: 1, collection: bdcCollections[campaign.imageType],
                 selectionStrategy: 'local_cloud', bufferRadiusM: 1000, periodPolicy: 'tvi-seasonal-v1',
                 profiles: [], defaultProfile: null };
@@ -1619,9 +1648,10 @@ Application.controller('CampaignFormModalController', function ($scope, $uibModa
     function selectInitialBdcProfile() {
         var config = campaign.bdcConfig;
         var profiles = $scope.bdcProfiles();
-        if (config && !config.selectionRevision && Array.isArray(config.profiles) && !config.profiles.length && profiles.length) {
+        if (initializeBdcProfile && config && !config.selectionRevision && Array.isArray(config.profiles) && !config.profiles.length && profiles.length) {
             config.profiles = [profiles[0].id];
             config.defaultProfile = profiles[0].id;
+            initializeBdcProfile = false;
         }
     }
 
@@ -1633,10 +1663,6 @@ Application.controller('CampaignFormModalController', function ($scope, $uibModa
             if (destroyed) return;
             $scope.bdc.collections = response.data && Array.isArray(response.data.collections) ? response.data.collections : [];
             $scope.bdc.loading = false;
-            if (!$scope.bdcProfiles().length) {
-                $scope.bdc.error = 'O catálogo BDC não disponibilizou composições para o sensor selecionado.';
-                return;
-            }
             selectInitialBdcProfile();
         }).catch(function () {
             if (destroyed) return;
@@ -1648,10 +1674,27 @@ Application.controller('CampaignFormModalController', function ($scope, $uibModa
 
     $scope.onImagerySourceChange = function () {
         campaign.imagerySource = $scope.bdc.source === 'bdc' ? 'bdc' : null;
-        if ($scope.bdc.source !== 'bdc') return;
+        $scope.bdc.sourceNotice = null;
+        if ($scope.bdc.source !== 'bdc') {
+            if (campaign.imageType === 'cbers') {
+                campaign.imageType = 'landsat';
+                $scope.bdc.sourceNotice = 'BDC.CBERS_LEGACY_NOTICE';
+                $scope.onImageTypeChange();
+            }
+            return;
+        }
         campaign.useDynamicMaps = true;
         prepareBdcConfig();
         $scope.loadBdcCatalog();
+    };
+
+    $scope.onBdcCollectionChange = function () {
+        initializeBdcProfile = false;
+        var config = campaign.bdcConfig;
+        config.profiles = [];
+        config.defaultProfile = null;
+        var strategies = $scope.bdcStrategies();
+        if (strategies.indexOf(config.selectionStrategy) === -1) config.selectionStrategy = strategies[0] || null;
     };
 
     $scope.toggleBdcProfile = function (profile) {
@@ -1665,9 +1708,10 @@ Application.controller('CampaignFormModalController', function ($scope, $uibModa
     $scope.bdcValidationError = function () {
         var config = campaign.bdcConfig;
         if ($scope.bdc.loading || $scope.bdc.error) return $scope.bdc.error || 'Aguarde o catálogo BDC.';
-        if (!bdcCollections[campaign.imageType]) return 'Selecione Landsat ou Sentinel-2 para usar o BDC.';
+        if (!bdcCollections[campaign.imageType] && campaign.imageType !== 'cbers') return 'Selecione Landsat, Sentinel-2 ou CBERS para usar o BDC.';
         if (!campaign.useDynamicMaps || (campaign.wmsConfig && campaign.wmsConfig.enabled)) return 'O BDC requer mapas dinâmicos e WMS desabilitado.';
-        if (!config || config.collection !== bdcCollections[campaign.imageType]) return 'Selecione uma coleção compatível com o sensor.';
+        if (!config || !$scope.bdcCollectionOptions().some(function (entry) { return entry.id === config.collection; })) return 'Selecione uma coleção compatível com o sensor.';
+        if ($scope.bdcStrategies().indexOf(config.selectionStrategy) === -1) return 'Selecione um critério disponível para a coleção.';
         if (!Number.isFinite(config.bufferRadiusM) || config.bufferRadiusM < 100 || config.bufferRadiusM > 5000) return 'O raio de qualidade deve estar entre 100 e 5.000 metros.';
         var available = $scope.bdcProfiles().map(function (profile) { return profile.id; });
         if (!Array.isArray(config.profiles) || !config.profiles.length || config.profiles.some(function (id) { return available.indexOf(id) === -1; })) return 'Selecione composições disponíveis no catálogo BDC.';
@@ -1834,6 +1878,10 @@ Application.controller('CampaignFormModalController', function ($scope, $uibModa
             return;
         }
         
+        if ($scope.bdc.source !== 'bdc' && campaign.imageType === 'cbers') {
+            NotificationDialog.error('CBERS está disponível apenas na fonte BDC.');
+            return;
+        }
         if ($scope.bdc.source === 'bdc') {
             var bdcError = $scope.bdcValidationError();
             if (bdcError) {
@@ -2037,10 +2085,8 @@ Application.controller('CampaignFormModalController', function ($scope, $uibModa
             prepareBdcConfig();
             if (campaign.bdcConfig.collection !== bdcCollections[campaign.imageType]) {
                 campaign.bdcConfig.collection = bdcCollections[campaign.imageType];
-                campaign.bdcConfig.profiles = [];
-                campaign.bdcConfig.defaultProfile = null;
+                $scope.onBdcCollectionChange();
             }
-            $scope.bdc.error = $scope.bdcProfiles().length ? null : 'O catálogo BDC não disponibilizou composições para o sensor selecionado.';
             return;
         }
         // Limpar seleções anteriores quando trocar de tipo

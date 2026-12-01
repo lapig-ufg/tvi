@@ -1,6 +1,6 @@
 'use strict';
 
-const COLLECTIONS = Object.freeze({ landsat: 'landsat-2', 'sentinel-2': 'S2_L2A-1' });
+const { isCompatibleCollection, selectionStrategies } = require('./bdcCollectionPolicy');
 const CONFIG_FIELDS = ['schemaVersion', 'collection', 'selectionStrategy', 'bufferRadiusM',
     'periodPolicy', 'profiles', 'defaultProfile', 'selectionRevision'];
 
@@ -39,12 +39,15 @@ function validateBdcConfig(input, catalog, previous) {
     if (source !== undefined && source !== null && source !== '' && source !== 'bdc') {
         return invalid('imagerySource', 'Fonte de imagens inválida.');
     }
+    if (campaign.imageType === 'cbers' && source !== 'bdc') {
+        return invalid('imagerySource', 'O sensor CBERS requer a fonte de imagens BDC.');
+    }
     if (source !== 'bdc') {
         return { value: previous && previous.bdcConfig
             ? { imagerySource: null, bdcConfig: copyConfig(previous.bdcConfig) } : {} };
     }
-    if (!Object.prototype.hasOwnProperty.call(COLLECTIONS, campaign.imageType)) {
-        return invalid('imageType', 'O BDC requer o sensor Landsat ou Sentinel-2.');
+    if (!['landsat', 'sentinel-2', 'cbers'].includes(campaign.imageType)) {
+        return invalid('imageType', 'O BDC requer o sensor Landsat, Sentinel-2 ou CBERS.');
     }
     if (campaign.useDynamicMaps !== true) {
         return invalid('useDynamicMaps', 'A fonte BDC requer mapas dinâmicos.');
@@ -60,10 +63,10 @@ function validateBdcConfig(input, catalog, previous) {
     const config = campaign.bdcConfig;
     if (!object(config)) return invalid('bdcConfig', 'Informe a configuração BDC.');
     if (config.schemaVersion !== 1) return invalid('bdcConfig.schemaVersion', 'Versão da configuração BDC inválida.');
-    if (config.collection !== COLLECTIONS[campaign.imageType]) {
+    if (!isCompatibleCollection(campaign.imageType, config.collection)) {
         return invalid('bdcConfig.collection', 'Coleção BDC incompatível com o sensor selecionado.');
     }
-    if (!['local_cloud', 'local_unusable'].includes(config.selectionStrategy)) {
+    if (!['local_cloud', 'local_unusable', 'catalog_cloud'].includes(config.selectionStrategy)) {
         return invalid('bdcConfig.selectionStrategy', 'Estratégia de seleção BDC inválida.');
     }
     if (typeof config.bufferRadiusM !== 'number' || !Number.isFinite(config.bufferRadiusM)
@@ -78,7 +81,10 @@ function validateBdcConfig(input, catalog, previous) {
     if (!collection || !Array.isArray(collection.profiles) || !collection.profiles.length) {
         return invalid('bdcConfig.collection', 'O catálogo BDC não disponibilizou as composições desta coleção.');
     }
-    const allowed = new Set(collection.profiles.map(profile => profile.id));
+    if (!selectionStrategies(collection).includes(config.selectionStrategy)) {
+        return invalid('bdcConfig.selectionStrategy', 'O catálogo BDC não anunciou suporte à estratégia selecionada para esta coleção.');
+    }
+    const allowed = new Set(collection.profiles.filter(profile => profile && typeof profile.id === 'string').map(profile => profile.id));
     if (!Array.isArray(config.profiles) || !config.profiles.length || config.profiles.length > 32
         || config.profiles.some(profile => typeof profile !== 'string' || !/^[A-Za-z0-9_-]{1,100}$/.test(profile) || !allowed.has(profile))) {
         return invalid('bdcConfig.profiles', 'Selecione composições disponíveis no catálogo BDC da coleção.');

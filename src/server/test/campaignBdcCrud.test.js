@@ -136,3 +136,23 @@ test('campos pontuados não contornam validação e revisão da configuração B
         assert.deepEqual(env.documents.get('bdc-test'), before);
     }
 });
+
+test('API rejeita CBERS sem BDC na criação e não persiste desativação incompatível', async () => {
+    const env = setup();
+    for (const imagerySource of [undefined, null, '']) {
+        const response = await env.request('create', { ...bdc(), imageType: 'cbers', imagerySource });
+        assert.equal(response.statusCode, 400);
+        assert.equal(response.body.field, 'imagerySource');
+        assert.equal(env.documents.size, 0);
+    }
+    const previous = { ...bdc(), imageType: 'cbers' };
+    previous.bdcConfig.collection = 'CB4-MUX-1';
+    env.documents.set('bdc-test', structuredClone(previous));
+    for (const imagerySource of [null, '']) {
+        const response = await env.request('update', { imagerySource });
+        assert.equal(response.statusCode, 400);
+        assert.equal(response.body.field, 'imagerySource');
+        assert.deepEqual(env.documents.get('bdc-test'), previous);
+    }
+    assert.equal(env.state.catalogCalls, 0);
+});

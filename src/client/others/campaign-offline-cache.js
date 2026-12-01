@@ -79,18 +79,25 @@ Application.directive('campaignOfflineCache', function () {
             $scope.offlineSupported = function () {
                 var campaign = $scope.campaign;
                 if (!campaign || campaign.useDynamicMaps !== true ||
-                    ['landsat', 'sentinel-2'].indexOf(campaign.imageType) < 0 ||
+                    ['landsat', 'sentinel-2', 'cbers'].indexOf(campaign.imageType) < 0 ||
                     (campaign.wmsConfig && campaign.wmsConfig.enabled)) return false;
-                if (campaign.imagerySource !== 'bdc') return true;
+                if (campaign.imagerySource !== 'bdc') return campaign.imageType !== 'cbers';
                 var config = campaign.bdcConfig;
                 var collections = { landsat: 'landsat-2', 'sentinel-2': 'S2_L2A-1' };
+                var cbers = campaign.imageType === 'cbers';
+                var supportedCollection = config && (cbers
+                    ? typeof config.collection === 'string' && config.collection.length <= 180 &&
+                        /^(?:CB\d[A-Z]?|CBERS\d?|mosaic-cbers\d[a-z]?)-[A-Za-z0-9_-]+$(?![\s\S])/.test(config.collection)
+                    : config.collection === collections[campaign.imageType]);
+                var strategies = cbers ? (supportedCollection && config.collection.indexOf('mosaic-cbers') === 0
+                    ? ['catalog_cloud'] : ['local_cloud', 'catalog_cloud']) : ['local_cloud', 'local_unusable'];
                 var initialYear = Number(campaign.initialYear), finalYear = Number(campaign.finalYear);
-                return !!config && config.schemaVersion === 1 && config.collection === collections[campaign.imageType] &&
+                return !!config && config.schemaVersion === 1 && supportedCollection &&
                     Number.isInteger(initialYear) && Number.isInteger(finalYear) && initialYear >= 1970 &&
                     finalYear <= new Date().getFullYear() && initialYear <= finalYear &&
                     Number.isSafeInteger(config.selectionRevision) && config.selectionRevision > 0 &&
                     config.periodPolicy === 'tvi-seasonal-v1' &&
-                    ['local_cloud', 'local_unusable'].indexOf(config.selectionStrategy) >= 0 &&
+                    strategies.indexOf(config.selectionStrategy) >= 0 &&
                     Number.isFinite(config.bufferRadiusM) && config.bufferRadiusM >= 100 && config.bufferRadiusM <= 5000 &&
                     Array.isArray(config.profiles) && config.profiles.length > 0 && config.profiles.length <= 32 &&
                     config.profiles.every(function (profile) {

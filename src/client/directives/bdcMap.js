@@ -14,7 +14,11 @@ angular.module('application').directive('bdcMap', function ($window, $timeout, b
             "<strong>{{ 'BDC.TITLE' | i18n }}</strong><p>{{ statusKey | i18n }}</p>" +
             "<p ng-if=\"preview\">{{ 'BDC.PREVIEW_NOTICE' | i18n }}</p>" +
             "<p ng-if=\"image.datetime\">{{ image.datetime | date:'dd/MM/yyyy':'UTC' }}</p>" +
-            "<p ng-if=\"image.cloudPercent != null\">{{ 'BDC.LOCAL_CLOUD' | i18n }}: {{ image.cloudPercent | number:1 }}%</p>" +
+            "<p ng-if=\"image\">{{ 'BDC.SELECTION_CRITERION' | i18n }}: {{ selectionCriterionLabel | i18n }}</p>" +
+            "<p ng-if=\"image\">{{ 'BDC.QUALITY_SOURCE' | i18n }}: {{ qualityLabel | i18n }}</p>" +
+            "<p ng-if=\"qualitySource !== 'catalog' && qualitySource !== 'date' && image.cloudPercent != null\">{{ 'BDC.LOCAL_CLOUD' | i18n }}: {{ image.cloudPercent | number:1 }}%</p>" +
+            "<p ng-if=\"image.sceneCloudPercent != null\">{{ 'BDC.SCENE_CLOUD' | i18n }}: {{ image.sceneCloudPercent | number:1 }}%</p>" +
+            "<p ng-if=\"qualitySource === 'date'\">{{ 'BDC.DATE_FALLBACK_NOTICE' | i18n }}</p>" +
             "<p ng-if=\"resolved.revision\">{{ 'BDC.REVISION' | i18n }}: {{resolved.revision}}</p>" +
             "<p>{{ 'BDC.PROFILE' | i18n }}: {{effectiveProfile || profile}}</p>" +
             "<button type=\"button\" class=\"btn btn-default btn-sm\" ng-if=\"resolved.state === 'ready' && resolved.global && onCompare\" ng-click=\"compare()\">{{ 'BDC.COMPARE' | i18n }}</button>" +
@@ -68,6 +72,16 @@ angular.module('application').directive('bdcMap', function ($window, $timeout, b
                 clearLayer();
                 var data = scope.resolved;
                 scope.image = data[scope.side || 'local'];
+                var image = scope.image || {};
+                var criterion = image.selectionCriterion || data.selectionCriterion;
+                scope.qualitySource = image.qualitySource || (criterion === 'date' ? 'date' :
+                    criterion === 'catalog_cloud' || scope.side === 'global' ? 'catalog' : 'local');
+                var qualityLabels = { date: 'BDC.QUALITY_DATE', catalog: 'BDC.QUALITY_CATALOG', local_cmask: 'BDC.QUALITY_CMASK' };
+                scope.qualityLabel = qualityLabels[scope.qualitySource] ||
+                    (['unusable', 'local_unusable'].indexOf(criterion) !== -1 ? 'BDC.STRATEGY_local_unusable' : 'BDC.STRATEGY_local_cloud');
+                scope.selectionCriterionLabel = scope.qualitySource === 'date' ? 'BDC.QUALITY_DATE' :
+                    scope.qualitySource === 'catalog' || criterion === 'catalog_cloud' ? 'BDC.STRATEGY_catalog_cloud' :
+                    ['unusable', 'local_unusable'].indexOf(criterion) !== -1 ? 'BDC.STRATEGY_local_unusable' : 'BDC.STRATEGY_local_cloud';
                 scope.effectiveProfile = scope.profile;
                 var url = bdcImageryService.tileUrl(data, scope.effectiveProfile, scope.side);
                 if (!url) { scope.statusKey = 'BDC.PROFILE_UNAVAILABLE'; scope.retryable = false; return; }

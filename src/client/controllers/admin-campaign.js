@@ -94,7 +94,8 @@ Application.controller('AdminCampaignController', function ($scope, $http, Admin
         showPointInfo: 'Informações dos pontos', useDynamicMaps: 'Mapas dinâmicos' };
     $scope.optionLabel = function(value) {
         var labels = { bdc: 'Brazil Data Cube (BDC)', legacy: 'Fonte legada (GEE, WMS ou Wayback)',
-            landsat: 'Landsat', 'sentinel-2': 'Sentinel-2', wayback: 'Esri Wayback', wms: 'WMS',
+            landsat: 'Landsat', 'sentinel-2': 'Sentinel-2', cbers: 'CBERS', wayback: 'Esri Wayback', wms: 'WMS',
+            catalog_cloud: 'Menor cobertura de nuvens da cena no catálogo', local_unusable: 'Menor área local inutilizável',
             local_cloud: 'Menor cobertura de nuvens no ponto', global_cloud: 'Menor cobertura global de nuvens',
             'landsat-tvi-false': 'Falsa cor', 'landsat-tvi-true': 'Cor natural', 'landsat-tvi-ndvi': 'NDVI',
             empty: 'Sem pontos', notStarted: 'Não iniciada', started: 'Em andamento', completed: 'Concluída' };
