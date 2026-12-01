@@ -8,7 +8,7 @@ angular.module('application').directive('bdcMap', function ($window, $timeout, b
         template: "<div class=\"bdc-card\" ng-keydown=\"informationKeydown($event)\">" +
             "<div class=\"bdc-leaflet-map\" aria-label=\"BDC\"></div>" +
             "<div class=\"bdc-card-status\" role=\"status\" ng-if=\"statusKey !== 'BDC.READY'\">{{ statusKey | i18n }} <button type=\"button\" class=\"btn btn-default btn-sm\" ng-if=\"retryable\" ng-click=\"retry()\">{{ 'BDC.RETRY' | i18n }}</button></div>" +
-            "<button type=\"button\" class=\"bdc-information-toggle btn btn-default btn-sm\" ng-click=\"toggleInformation()\" aria-expanded=\"{{informationOpen}}\" aria-controls=\"bdc-information-{{$id}}\" aria-label=\"{{ 'BDC.TITLE' | i18n }}\"><span class=\"glyphicon glyphicon-info-sign\" aria-hidden=\"true\"></span></button>" +
+            "<button type=\"button\" class=\"bdc-information-toggle btn btn-default btn-sm\" ng-click=\"toggleInformation()\" aria-expanded=\"{{informationOpen}}\" aria-controls=\"bdc-information-{{$id}}\" aria-label=\"{{ 'BDC.TITLE' | i18n }}\"><span class=\"fa fa-info-circle\" aria-hidden=\"true\"></span></button>" +
             "<div class=\"bdc-card-information\" id=\"bdc-information-{{$id}}\" ng-show=\"informationOpen\" role=\"region\" aria-label=\"{{ 'BDC.TITLE' | i18n }}\">" +
             "<button type=\"button\" class=\"bdc-information-close btn btn-default btn-sm\" ng-click=\"closeInformation(true)\">{{ 'COMMON.CLOSE' | i18n }}</button>" +
             "<strong>{{ 'BDC.TITLE' | i18n }}</strong><p>{{ statusKey | i18n }}</p>" +

@@ -1138,39 +1138,53 @@ fieldset > .ee-mapbox.col-lg-12:first-child:last-child {
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  width: 34px;
-  height: 34px;
+  width: 26px;
+  height: 26px;
   padding: 0;
   margin: 0;
-  border: 1px solid #ccc;
+  border: 0;
   border-radius: 4px;
-  background: #fff;
-  color: #000;
+  background: transparent;
+  color: #fff;
   font-size: 14px;
   line-height: 1;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+  box-shadow: none;
+  text-shadow: 0 1px 2px #000, 0 0 3px #000;
+  transition: background-color 160ms ease;
 }
 
 .inspection-maps .inspection-map-cell > .planet-button > button:hover,
 .inspection-maps .inspection-map-cell .bdc-information-toggle:hover {
-  background: #f4f4f4;
-  border-color: #999;
+  background: rgba(0, 0, 0, 0.18);
+}
+
+.inspection-maps .inspection-map-cell > .planet-button > button:focus,
+.inspection-maps .inspection-map-cell .bdc-information-toggle:focus {
+  outline: none;
+  box-shadow: none;
+  background: rgba(0, 0, 0, 0.18);
 }
 
 .inspection-maps .inspection-map-cell > .planet-button > button:focus-visible,
 .inspection-maps .inspection-map-cell .bdc-information-toggle:focus-visible {
-  outline: 2px solid #196b53;
-  outline-offset: 2px;
+  background: rgba(0, 0, 0, 0.4);
 }
 
 .inspection-maps .inspection-map-cell .bdc-information-toggle {
-  top: 82px;
+  top: 72px;
   right: 10px;
 }
 
 .inspection-maps .inspection-map-cell .bdc-card-information {
-  top: 122px;
-  max-height: calc(100% - 138px);
+  top: 104px;
+  max-height: calc(100% - 120px);
+}
+
+.inspection-maps .inspection-map-cell > .planet-button i,
+.inspection-maps .inspection-map-cell .bdc-information-toggle span {
+  color: inherit;
+  font-size: inherit;
+  line-height: 1;
 }
 
 .inspection-maps .leaflet-top {
