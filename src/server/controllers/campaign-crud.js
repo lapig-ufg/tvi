@@ -1199,11 +1199,17 @@ module.exports = function(app) {
             if (bdc.error) return res.status(bdc.status || 400).json({ error: bdc.error, field: bdc.field });
             delete updateData.imagerySource;
             delete updateData.bdcConfig;
+            delete updateData.stacVisualization;
+            if (previous.imagerySource === 'stac' && bdc.value.imagerySource !== 'stac') updateData.stacVisualization = null;
             Object.assign(updateData, bdc.value);
             updateData.updatedAt = new Date();
 
             const updateQuery = { _id: campaignId, pointOperationId: { $exists: false }, pointImportLock: { $exists: false } };
-            for (const field of ['imagerySource', 'bdcConfig', 'imageType', 'useDynamicMaps', 'wmsConfig']) {
+            const guarded = ['imagerySource', 'bdcConfig', 'imageType', 'useDynamicMaps', 'wmsConfig'];
+            if (previous.imagerySource === 'stac' || bdc.value.imagerySource === 'stac') {
+                guarded.push('stacVisualization', 'initialYear', 'finalYear', 'visParams', 'defaultVisParam');
+            }
+            for (const field of guarded) {
                 updateQuery[field] = Object.prototype.hasOwnProperty.call(previous, field)
                     ? previous[field] : { $exists: false };
             }

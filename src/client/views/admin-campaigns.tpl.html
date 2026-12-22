@@ -111,7 +111,7 @@
                     </div>
                 </div>
             </fieldset>
-            <fieldset ng-if="filters.imagerySource !== 'legacy' && filterOptions.bdcCollections.length">
+            <fieldset ng-if="filters.imagerySource !== 'legacy' && filters.imagerySource !== 'stac' && filterOptions.bdcCollections.length">
                 <legend>Configuração BDC</legend>
                 <div class="campaign-filter-grid">
                     <div class="filter-group">
@@ -248,6 +248,7 @@
                         </td>
                         <td class="campaign-configs">
                             <span class="config-badge info" ng-if="campaign.imagerySource === 'bdc'">BDC</span>
+                            <span class="config-badge info" ng-if="campaign.imagerySource === 'stac'">STAC · {{campaign.stacVisualization === 'calibrated' ? 'Calibrada' : 'Original'}}</span>
                             <span class="config-badge timeseries" ng-show="campaign.showTimeseries">
                                 <i class="fas fa-chart-line"></i> Timeseries
                             </span>

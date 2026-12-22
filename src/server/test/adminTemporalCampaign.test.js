@@ -53,9 +53,9 @@ function temporal(query = { campaignId: 'test', pointId: 'p' }, storedCampaign) 
     return {
         scope, httpCalls, serviceCalls, notices, cancelled, destroy: () => events.$destroy(),
         async respond(url, data) { httpCalls.find(call => call.url === url).resolve({ data }); await tick(); },
-        point(campaignData = campaign) {
+        point(campaignData = campaign, stacPilot = false) {
             serviceCalls.find(call => call.url === 'admin/points/get-point-by-id').success({
-                campaign: campaignData, totalPoints: 1,
+                campaign: campaignData, totalPoints: 1, stacPilot,
                 point: { _id: 'p', campaign: campaignData._id, dates: {}, bounds: [], userName: [],
                     classConsolidated: [], dataPointTime: [{ totalPointTime: 0 }] }
             });
@@ -212,7 +212,7 @@ test('grade de mapas fica fora dos controles de visualização e os contêineres
     }
     assert.equal(stack.length, 0, 'div aberta sem fechamento');
     assert.ok(grid);
-    assert.equal(controls.length, 3);
+    assert.equal(controls.length, 4);
     assert.ok(controls.every(control => control.parent === grid.parent));
 });
 
@@ -237,4 +237,62 @@ test('opções anteriores às capabilities mantêm identidade entre ciclos do An
     assert.notEqual(changed, first);
     assert.equal(changed[0].name, 'landsat-tvi-true');
     assert.equal(c.scope.getAvailableVisParams(), changed);
+});
+
+test('comparação mensal exige seleção explícita e ignora respostas do ponto anterior', async () => {
+    const c = temporal();
+    await c.respond('/api/campaigns/test', campaign);
+    c.point(campaign, true);
+    const url = '/service/points/p/stac-pilot';
+    assert.equal(c.httpCalls.filter(call => call.url === url).length, 0);
+    c.scope.compareStac();
+    c.scope.compareStac();
+    assert.equal(c.httpCalls.filter(call => call.url === url).length, 1);
+    c.point(campaign, true);
+    await c.respond(url, {xyz:'old'});
+    assert.equal(c.scope.stacPilot.result, undefined);
+});
+
+test('a inspeção comum não inicia o piloto STAC', async () => {
+    const c = temporal();
+    await c.respond('/api/campaigns/test', campaign);
+    c.point();
+    assert.equal(c.scope.stacPilot, null);
+});
+
+test('o painel rejeita uma comparação incompleta', async () => {
+    const c = temporal();
+    await c.respond('/api/campaigns/test', campaign);
+    c.point(campaign, true);
+    c.scope.compareStac();
+    await c.respond('/service/points/p/stac-pilot', {xyz: '2971/4481/13'});
+    assert.equal(c.scope.stacPilot.message, 'STAC.ERROR');
+    assert.equal(c.scope.stacPilot.result, null);
+});
+
+test('piloto Sentinel-2 usa o perfil da campanha e mantém as duas imagens', async () => {
+    const c = temporal();
+    const selected = {...campaign, imageType: 'sentinel-2', visParams: ['tvi-red']};
+    await c.respond('/api/campaigns/test', selected);
+    c.point(selected, true);
+    assert.equal(c.scope.stacPilot.sentinel, true);
+    assert.equal(c.scope.stacPilot.profile, 'tvi-red');
+    c.scope.compareStac();
+    const images = {gee: 'data:image/jpeg;base64,AA==', stac: 'data:image/png;base64,AA=='};
+    await c.respond('/service/points/p/stac-pilot', images);
+    assert.equal(c.scope.stacPilot.result, images);
+});
+
+test('campanha STAC gera a grade anual sem depender das camadas GEE', async () => {
+    for (const imageType of ['landsat','sentinel-2']) {
+        const c=temporal();
+        const selected={...campaign,imageType,imagerySource:'stac',stacVisualization:'calibrated',
+            visParams:[imageType==='landsat'?'landsat-tvi-false':'tvi-red']};
+        await c.respond('/api/campaigns/test',selected);
+        c.point(selected);
+        assert.equal(c.scope.config.stac.mode,'calibrated');
+        assert.equal(c.scope.config.stac.profile,selected.visParams[0]);
+        assert.deepEqual(Array.from(c.scope.maps,m=>m.year),[2020,2021]);
+        assert.ok(c.scope.maps.every(m=>!m.url));
+    }
 });

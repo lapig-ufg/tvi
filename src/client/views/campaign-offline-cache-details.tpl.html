@@ -1,7 +1,18 @@
 <div class="campaign-offline-details">
     <h3>Cobertura das imagens</h3>
     <p>Prepare as imagens antes de liberar a inspeção. A conclusão exige validação dos arquivos armazenados.</p>
-    <p class="alert alert-info">Cobertura centrada em cada ponto, nos zooms usados pela grade e nos dois períodos de cada ano, para todas as visualizações da campanha. Arrastar para fora dessa área ou abrir um mapa maior pode consultar a fonte externa.</p>
+    <p ng-if="campaign.imagerySource !== 'stac'" class="alert alert-info">Cobertura centrada em cada ponto, nos zooms usados pela grade e nos dois períodos de cada ano, para todas as visualizações da campanha. Arrastar para fora dessa área ou abrir um mapa maior pode consultar a fonte externa.</p>
+    <fieldset ng-if="campaign.imagerySource === 'stac'" ng-disabled="offline.loading || offline.starting || offline.confirming || offlineActive()">
+        <label><input type="checkbox" ng-model="offline.monthly"> Preparar apenas um mês</label>
+        <div ng-if="offline.monthly" class="campaign-offline-coverage">
+            <label>Ano da campanha
+                <input type="number" class="form-control" ng-model="offline.year" min="{{campaign.initialYear}}" max="{{campaign.finalYear}}" step="1">
+            </label>
+            <label>Mês (1 a 12)
+                <input type="number" class="form-control" ng-model="offline.month" min="1" max="12" step="1">
+            </label>
+        </div>
+    </fieldset>
     <div class="campaign-offline-coverage">
         <label>Largura da área exibida (pixels)
             <input type="number" class="form-control" ng-model="offline.width" min="256" max="2048" step="1" ng-disabled="offline.loading || offline.starting || offline.confirming || offlineActive()">

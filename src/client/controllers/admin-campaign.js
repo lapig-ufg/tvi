@@ -93,7 +93,7 @@ Application.controller('AdminCampaignController', function ($scope, $http, Admin
         showTimeseries: 'Séries temporais', autoLoadTimeseries: 'Séries automáticas',
         showPointInfo: 'Informações dos pontos', useDynamicMaps: 'Mapas dinâmicos' };
     $scope.optionLabel = function(value) {
-        var labels = { bdc: 'Brazil Data Cube (BDC)', legacy: 'Fonte legada (GEE, WMS ou Wayback)',
+        var labels = { stac: 'STAC (Microsoft)', bdc: 'Brazil Data Cube (BDC)', legacy: 'Fonte legada (GEE, WMS ou Wayback)',
             landsat: 'Landsat', 'sentinel-2': 'Sentinel-2', cbers: 'CBERS', wayback: 'Esri Wayback', wms: 'WMS',
             catalog_cloud: 'Menor cobertura de nuvens da cena no catálogo', local_unusable: 'Menor área local inutilizável',
             local_cloud: 'Menor cobertura de nuvens no ponto', global_cloud: 'Menor cobertura global de nuvens',
@@ -118,7 +118,7 @@ Application.controller('AdminCampaignController', function ($scope, $http, Admin
         return activeFilterItems;
     };
     $scope.onSourceChange = function() {
-        if ($scope.filters.imagerySource === 'legacy') {
+        if (['legacy', 'stac'].includes($scope.filters.imagerySource)) {
             ['bdcCollection', 'bdcSelectionStrategy', 'bdcDefaultProfile', 'bdcBufferRadiusM'].forEach(function(key) {
                 $scope.filters[key] = '';
             });

@@ -1600,7 +1600,7 @@ Application.controller('CampaignFormModalController', function ($scope, $uibModa
     $scope.loading = true;
     $scope.currentYear = new Date().getFullYear();
     var bdcCollections = { landsat: 'landsat-2', 'sentinel-2': 'S2_L2A-1' };
-    $scope.bdc = { source: campaign.imagerySource === 'bdc' ? 'bdc' : 'legacy', loading: false, error: null, collections: [] };
+    $scope.bdc = { source: ['stac', 'bdc'].includes(campaign.imagerySource) ? campaign.imagerySource : 'legacy', loading: false, error: null, collections: [] };
 
     function isCbersCollection(id) {
         return typeof id === 'string' && id.length <= 180 &&
@@ -1635,6 +1635,7 @@ Application.controller('CampaignFormModalController', function ($scope, $uibModa
         return collection && Array.isArray(collection.profiles) ? collection.profiles : [];
     };
 
+    if (campaign.imagerySource === 'stac' && !campaign.stacVisualization) campaign.stacVisualization = 'original';
     var initializeBdcProfile = false;
     function prepareBdcConfig() {
         if (!campaign.bdcConfig) {
@@ -1672,8 +1673,29 @@ Application.controller('CampaignFormModalController', function ($scope, $uibModa
         });
     };
 
+    const stacOptions = {
+        landsat: ['landsat-tvi-true', 'landsat-tvi-agri', 'landsat-tvi-false', 'landsat-tvi-ndvi'],
+        sentinel: ['tvi-green', 'tvi-red', 'tvi-rgb', 'tvi-ndvi']
+    };
+    const stacProfiles = {};
+    Object.keys(stacOptions).forEach(function (sensor) {
+        stacProfiles[sensor] = stacOptions[sensor].map(value => ({ value, label: value }));
+    });
+    $scope.campaignProfiles = function (sensor) {
+        return $scope.bdc.source === 'stac' ? stacProfiles[sensor] : $scope[sensor + 'VisParams'];
+    };
+
     $scope.onImagerySourceChange = function () {
-        campaign.imagerySource = $scope.bdc.source === 'bdc' ? 'bdc' : null;
+        campaign.imagerySource = $scope.bdc.source === 'legacy' ? null : $scope.bdc.source;
+        if (campaign.imagerySource === 'stac') {
+            campaign.useDynamicMaps = true;
+            campaign.stacVisualization = campaign.stacVisualization || 'original';
+            if (campaign.wmsConfig) campaign.wmsConfig.enabled = false;
+            if (!['landsat', 'sentinel-2'].includes(campaign.imageType)) {
+                campaign.imageType = 'landsat';
+            }
+            $scope.onImageTypeChange();
+        }
         $scope.bdc.sourceNotice = null;
         if ($scope.bdc.source !== 'bdc') {
             if (campaign.imageType === 'cbers') {
@@ -1878,6 +1900,11 @@ Application.controller('CampaignFormModalController', function ($scope, $uibModa
             return;
         }
         
+        if ($scope.bdc.source === 'stac' && (campaign.initialYear < (campaign.imageType === 'landsat' ? 1985 : 2017) ||
+            campaign.finalYear > new Date().getFullYear() || campaign.initialYear > campaign.finalYear)) {
+            NotificationDialog.error('Confira o período da campanha. O STAC oferece Landsat desde 1985 e Sentinel-2 desde 2017.');
+            return;
+        }
         if ($scope.bdc.source !== 'bdc' && campaign.imageType === 'cbers') {
             NotificationDialog.error('CBERS está disponível apenas na fonte BDC.');
             return;
@@ -2065,13 +2092,13 @@ Application.controller('CampaignFormModalController', function ($scope, $uibModa
         if (!$scope.campaign.defaultVisParam) return '';
         
         // Procurar nos visparams do Landsat
-        var found = $scope.landsatVisParams.find(function(vp) {
+        var found = $scope.campaignProfiles('landsat').find(function(vp) {
             return vp.value === $scope.campaign.defaultVisParam;
         });
         
         // Se não encontrou, procurar nos do Sentinel
         if (!found) {
-            found = $scope.sentinelVisParams.find(function(vp) {
+            found = $scope.campaignProfiles('sentinel').find(function(vp) {
                 return vp.value === $scope.campaign.defaultVisParam;
             });
         }
@@ -2097,7 +2124,7 @@ Application.controller('CampaignFormModalController', function ($scope, $uibModa
             if ($scope.campaign.imageType === 'landsat') {
                 // Manter apenas visparams do Landsat
                 validVisParams = $scope.campaign.visParams.filter(function(vp) {
-                    return $scope.landsatVisParams.some(function(lvp) {
+                    return $scope.campaignProfiles('landsat').some(function(lvp) {
                         return lvp.value === vp;
                     });
                 });
@@ -2106,7 +2133,7 @@ Application.controller('CampaignFormModalController', function ($scope, $uibModa
                       ($scope.campaign.imageType && $scope.campaign.imageType.toLowerCase().includes('sentinel'))) {
                 // Manter apenas visparams do Sentinel
                 validVisParams = $scope.campaign.visParams.filter(function(vp) {
-                    return $scope.sentinelVisParams.some(function(svp) {
+                    return $scope.campaignProfiles('sentinel').some(function(svp) {
                         return svp.value === vp;
                     });
                 });

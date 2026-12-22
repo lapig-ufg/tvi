@@ -1,3 +1,4 @@
+const stacInspection = require('../services/stacInspection');
 const proj4 = require('proj4');
 const usernameMatcher = require('../services/usernameMatcher');
 const waybackGuard = require('../services/waybackInspectionGuard');
@@ -168,7 +169,15 @@ module.exports = function(app) {
 		return [[ul[1], ul[0]], [lr[1], lr[0]]]
 	}
 
-	var findPoint = async function(campaign, username, callback) {
+    function prepareUpcoming(campaign, username, point, block) {
+        if (campaign.imagerySource !== 'stac') return;
+        stacInspection.schedule(app, points, campaign, buildFindPointFilter(campaign, username), point._id, block)
+            .catch(() => logger.warn('Pré-aquecimento regional STAC indisponível', {
+                module: 'points', function: 'prepareUpcoming'
+            })).catch(() => {});
+    }
+
+	var findPoint = async function(campaign, username, callback, adminPreview = false) {
 		await logger.info('Starting findPoint', {
 			module: 'points',
 			function: 'findPoint',
@@ -315,6 +324,7 @@ module.exports = function(app) {
 								module: 'points',
 								function: 'findPoint'
 							});
+							if (!adminPreview) prepareUpcoming(campaign, username, point);
 							callback(result);
 						})
 					})
@@ -600,6 +610,7 @@ module.exports = function(app) {
 					}
 				};
 
+				prepareUpcoming(campaign, username, point, block);
 				callback(result);
 			});
 
@@ -1201,6 +1212,13 @@ module.exports = function(app) {
 		});
 	};
 
+    function pilotAccess(campaign) {
+        const allowed = process.env.TVI_STAC_PILOT_CAMPAIGN;
+        return allowed && campaign._id === allowed && ['landsat', 'sentinel-2'].includes(campaign.imageType) &&
+            campaign.useDynamicMaps === true && campaign.imagerySource !== 'bdc' &&
+            !campaign.wmsConfig?.enabled ? {stacPilot: true} : {};
+    }
+
 	Points.getPointByFilterAdmin = async function(request, response) {
 		// Método baseado em supervisor.js Points.getPoint mas para admin
 		var campaignId = request.body.campaignId;
@@ -1439,7 +1457,9 @@ module.exports = function(app) {
 							response.send({
 								point: point,
 								totalPoints: count,
-								campaign: campaign
+								campaign: campaign,
+								...pilotAccess(campaign),
+								...stacInspection.gridLink(campaign, point)
 							})
 							response.end()
 						})
@@ -1572,8 +1592,9 @@ module.exports = function(app) {
 			// Usar findPoint mas sem username específico (admin pode ver todos)
 			findPoint(campaign, 'admin', function(result) {
 				result.campaign = campaign;
+				Object.assign(result, pilotAccess(campaign), stacInspection.gridLink(campaign, result.point));
 				response.json(result);
-			});
+			}, true);
 		});
 	};
 
@@ -1644,7 +1665,9 @@ module.exports = function(app) {
 						response.send({
 							point: point,
 							totalPoints: count,
-							campaign: campaign
+							campaign: campaign,
+							...pilotAccess(campaign),
+							...stacInspection.gridLink(campaign, point)
 						})
 						response.end()
 					})

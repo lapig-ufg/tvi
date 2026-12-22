@@ -215,6 +215,10 @@ angular.module('application').factory('bdcImageryService', function ($http, $tim
             configure: function (config) {
                 scope.config.imagerySource = config.imagerySource || null;
                 scope.config.bdcConfig = config.bdcConfig || null;
+                scope.config.stac = config.imagerySource === 'stac' ? {
+                    imageType: config.imageType, mode: config.stacVisualization,
+                    profiles: config.visParams, profile: config.defaultVisParam || config.visParams[0]
+                } : null;
                 if (Number.isInteger(config.initialYear)) scope.config.initialYear = config.initialYear;
                 if (Number.isInteger(config.finalYear)) scope.config.finalYear = config.finalYear;
                 scope.bdc.currentAvailable = config.imagerySource === 'bdc';

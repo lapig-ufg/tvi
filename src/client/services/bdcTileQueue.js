@@ -32,6 +32,7 @@ angular.module('application').factory('bdcTileQueue', function ($window) {
                 delay = Math.max(0, delay);
                 // O proxy fornece Retry-After apenas quando a capacidade pode ser recuperada.
                 if (retry && header && Number.isFinite(delay) && delay <= 120000 && Date.now() + delay < job.deadline) {
+                    if (job.onDeferred) job.onDeferred();
                     job.timer = $window.setTimeout(function () {
                         job.timer = null;
                         if (!job.cancelled) { waiting.push(job); pump(); }
@@ -55,8 +56,8 @@ angular.module('application').factory('bdcTileQueue', function ($window) {
     }
 
     return {
-        request: function (url, callback) {
-            var job = { url: url, callback: callback, attempts: 0, cancelled: false };
+        request: function (url, callback, onDeferred) {
+            var job = { url: url, callback: callback, onDeferred: onDeferred, attempts: 0, cancelled: false };
             waiting.push(job);
             pump();
             return function () {

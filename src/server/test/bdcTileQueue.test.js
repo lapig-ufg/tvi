@@ -141,3 +141,16 @@ test('cancelar todos os 38 períodos não inicia nenhum download enfileirado', a
     assert.equal(c.requests.length, 2);
     assert.ok(c.requests.every(request => request.aborted));
 });
+
+test('adiamento sinaliza cobertura incompleta e respeita Retry-After antes de concluir', () => {
+    const c = client(), events = [];
+    c.service.request('/service/points/p/stac/landsat/1/1/6', (err, data) => events.push(data), () => events.push('deferred'));
+    c.requests[0].finish(503, '15');
+    assert.deepEqual(events, ['deferred']);
+    assert.equal(c.timers[0].delay, 15000);
+    assert.equal(c.requests.length, 1);
+    c.advance(15000);
+    c.timers[0].fn();
+    c.requests[1].finish(200);
+    assert.deepEqual(events, ['deferred', 'blob']);
+});

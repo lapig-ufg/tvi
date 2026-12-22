@@ -1,4 +1,19 @@
 {
+  "STAC": {
+    "MAPGRID": "Open point in MapGrid",
+    "PARTIAL": "Incomplete coverage. Try again later.",
+    "SOURCE": "STAC · Microsoft",
+    "ORIGINAL": "Original",
+    "CALIBRATED": "Calibrated",
+    "TITLE": "Monthly comparison",
+    "YEAR": "Year",
+    "MONTH": "Month",
+    "COMPARE": "Compare images",
+    "LOADING": "Loading images…",
+    "EMPTY": "One source has no image for this period.",
+    "WAIT": "Wait before retrying. Delay in seconds",
+    "ERROR": "Unable to compare images. Check campaign and profile access."
+  },
   "BDC": {
     "COVERAGE_RADIUS": "Coverage verification radius (meters)",
     "QUALITY_RADIUS": "Quality assessment radius (meters)",

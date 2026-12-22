@@ -156,3 +156,30 @@ test('API rejeita CBERS sem BDC na criação e não persiste desativação incom
     }
     assert.equal(env.state.catalogCalls, 0);
 });
+
+test('STAC salva os dois sensores, alterna a visualização e permite voltar ao BDC e ao GEE', async () => {
+    for (const [imageType, profile] of [['landsat', 'landsat-tvi-false'], ['sentinel-2', 'tvi-rgb']]) {
+        const env = setup();
+        const body = { ...bdc(), imagerySource: 'stac', imageType, visParams: [profile] };
+        assert.equal((await env.request('create', body)).statusCode, 200);
+        const stored = env.documents.get('bdc-test');
+        assert.equal(stored.stacVisualization, 'original');
+        assert.equal(stored.defaultVisParam, profile);
+        assert.equal(stored.bdcConfig, undefined);
+        for (const input of [{stacVisualization:'unknown'}, {useDynamicMaps:false}, {visParams:['other']},
+            {wmsConfig:{enabled:true}}, {'visParams.0':'other'}, {initialYear:1980}]) {
+            assert.equal((await env.request('update',input)).statusCode,400);
+        }
+        assert.equal((await env.request('update',{stacVisualization:'calibrated'})).statusCode,200);
+        const response = await new Promise(resolve => env.supervisor.getCampaignConfig(
+            {session:{user:{campaign:{_id:'bdc-test'}}}}, {json:resolve}));
+        assert.equal(response.imagerySource,'stac');
+        assert.equal(response.stacVisualization,'calibrated');
+        assert.equal(env.state.catalogCalls,0);
+        assert.equal((await env.request('update',{imagerySource:null})).statusCode,200);
+        assert.equal(stored.imagerySource,null);
+        assert.equal(stored.stacVisualization,null);
+        assert.equal((await env.request('update',bdc())).statusCode,200);
+        assert.equal(stored.imagerySource,'bdc');
+    }
+});

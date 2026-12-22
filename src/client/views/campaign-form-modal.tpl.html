@@ -203,6 +203,7 @@
                         <label for="campaign-imagery-source" class="form-label">Fonte das imagens</label>
                         <select id="campaign-imagery-source" class="form-select" ng-model="bdc.source" ng-change="onImagerySourceChange()">
                             <option value="legacy">Fonte atual do TVI</option>
+                            <option value="stac">STAC (Earth Search e Microsoft Planetary Computer)</option>
                             <option value="bdc">Brazil Data Cube (BDC)</option>
                         </select>
                     </div>
@@ -217,10 +218,18 @@
                             <option value="landsat">Landsat</option>
                             <option value="sentinel-2">Sentinel-2</option>
                             <option value="cbers" ng-disabled="bdc.source !== 'bdc'">CBERS</option>
-                            <option value="planet" ng-disabled="bdc.source === 'bdc'">Planet</option>
-                            <option value="wms" ng-disabled="bdc.source === 'bdc'">WMS (Web Map Service)</option>
-                            <option value="wayback" ng-disabled="bdc.source === 'bdc'">Esri Wayback (imagens históricas de alta resolução)</option>
+                            <option value="planet" ng-disabled="bdc.source !== 'legacy'">Planet</option>
+                            <option value="wms" ng-disabled="bdc.source !== 'legacy'">WMS (Web Map Service)</option>
+                            <option value="wayback" ng-disabled="bdc.source !== 'legacy'">Esri Wayback (imagens históricas de alta resolução)</option>
                         </select>
+                    </div>
+                    <div class="form-group" ng-if="bdc.source === 'stac'">
+                        <label for="stac-visualization" class="form-label">Visualização STAC</label>
+                        <select class="form-select" id="stac-visualization" ng-model="campaign.stacVisualization">
+                            <option value="original">Original</option>
+                            <option value="calibrated">Calibrada para o TVI (experimental)</option>
+                        </select>
+                        <p>{{campaign.imageType === 'landsat' ? 'Landsat L2 desde 1985. Calibração disponível em landsat-tvi-false.' : 'Sentinel-2 L2A desde 2017. Calibração disponível em tvi-red, tvi-green e tvi-rgb.'}} O NDVI e as demais composições preservam os valores originais.</p>
                     </div>
                     <p ng-if="bdc.sourceNotice" role="status">{{bdc.sourceNotice | i18n}}</p>
                     <div class="form-section" ng-if="bdc.source === 'bdc'">
@@ -385,7 +394,7 @@
                         <div ng-hide="loading">
                             <div
                                 class="visparam-group"
-                                ng-show="campaign.imageType === 'landsat' && landsatVisParams.length > 0"
+                                ng-show="campaign.imageType === 'landsat' && campaignProfiles('landsat').length > 0"
                             >
                                 <h5 class="visparam-subtitle">
                                     <i class="fas fa-satellite"></i>
@@ -393,7 +402,7 @@
                                 </h5>
                                 <div class="visparam-grid">
                                     <div
-                                        ng-repeat="vp in landsatVisParams"
+                                        ng-repeat="vp in campaignProfiles('landsat')"
                                         class="visparam-item"
                                         ng-class="{'selected': isVisParamSelected(vp), 'default': isDefaultVisParam(vp)}"
                                     >
@@ -426,7 +435,7 @@
                             </div>
                             <div
                                 class="visparam-group"
-                                ng-show="campaign.imageType === 'sentinel-2' && sentinelVisParams.length > 0"
+                                ng-show="campaign.imageType === 'sentinel-2' && campaignProfiles('sentinel').length > 0"
                             >
                                 <h5 class="visparam-subtitle">
                                     <i class="fas fa-satellite-dish"></i>
@@ -434,7 +443,7 @@
                                 </h5>
                                 <div class="visparam-grid">
                                     <div
-                                        ng-repeat="vp in sentinelVisParams"
+                                        ng-repeat="vp in campaignProfiles('sentinel')"
                                         class="visparam-item"
                                         ng-class="{'selected': isVisParamSelected(vp), 'default': isDefaultVisParam(vp)}"
                                     >
@@ -526,7 +535,7 @@
                             </label>
 
                             <label class="checkbox-label">
-                                <input type="checkbox" ng-model="campaign.useDynamicMaps" ng-disabled="bdc.source === 'bdc'" />
+                                <input type="checkbox" ng-model="campaign.useDynamicMaps" ng-disabled="bdc.source !== 'legacy'" />
                                 <span class="checkbox-text">
                                     <i class="fas fa-map"></i>
                                     Usar mapas dinâmicos

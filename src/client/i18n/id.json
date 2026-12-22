@@ -1,4 +1,19 @@
 {
+  "STAC": {
+    "MAPGRID": "Buka titik di MapGrid",
+    "PARTIAL": "Cakupan tidak lengkap. Coba lagi nanti.",
+    "SOURCE": "STAC · Microsoft",
+    "ORIGINAL": "Asli",
+    "CALIBRATED": "Terkalibrasi",
+    "TITLE": "Perbandingan bulanan",
+    "YEAR": "Tahun",
+    "MONTH": "Bulan",
+    "COMPARE": "Bandingkan citra",
+    "LOADING": "Memuat citra…",
+    "EMPTY": "Salah satu sumber tidak memiliki citra untuk periode ini.",
+    "WAIT": "Tunggu sebelum mencoba lagi. Waktu dalam detik",
+    "ERROR": "Tidak dapat membandingkan citra. Periksa akses kampanye dan profil."
+  },
   "BDC": {
     "COVERAGE_RADIUS": "Radius pemeriksaan cakupan (meter)",
     "QUALITY_RADIUS": "Radius penilaian kualitas (meter)",

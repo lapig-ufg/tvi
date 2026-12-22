@@ -1,5 +1,41 @@
 'use strict';
 
+function campaignTileLayer(scope, injector, url, options) {
+  if (!scope.stacConfig) return L.tileLayer(url, options);
+  options.attribution = 'STAC · Microsoft · ' + (scope.stacConfig.month
+    ? scope.stacConfig.imageType + ' ' + scope.stacConfig.month + '/' + scope.year
+    : options.attribution);
+  scope.stacPartial = false;
+  function withinPoint(coords) {
+    var n = Math.pow(2, coords.z);
+    var x = Math.floor((Number(scope.lon) + 180) * n / 360);
+    var y = Math.floor((1 - Math.asinh(Math.tan(scope.lat * Math.PI / 180)) / Math.PI) * n / 2);
+    return Math.abs(coords.x - x) <= 2 && Math.abs(coords.y - y) <= 2;
+  }
+  var layer = injector.get('bdcQueuedTileLayer').create(url, options, withinPoint);
+  function partial(value) {
+    scope.$evalAsync(function () {
+      if (scope.tileLayer === layer) scope.stacPartial = value;
+    });
+  }
+  var failed = false;
+  layer.on('loading', function () { failed = false; partial(false); });
+  layer.on('tiledeferred', function () { partial(true); });
+  layer.on('tileerror', function () { failed = true; partial(true); });
+  layer.on('load', function () { partial(failed); });
+  return layer;
+}
+
+function stacTileUrl(scope, layer) {
+  var month = scope.stacConfig.month;
+  var profile = scope.stacProfile || scope.selectedVisparam;
+  if (!scope.stacConfig.profiles.includes(profile)) profile = scope.stacConfig.profile;
+  return '/service/points/' + encodeURIComponent(scope.pointId) + '/stac/' + layer +
+    '/{x}/{y}/{z}?year=' + encodeURIComponent(scope.year) + '&period=' + (month ? 'MONTH&month=' + encodeURIComponent(month) : encodeURIComponent(scope.period)) +
+    '&visparam=' + encodeURIComponent(profile);
+}
+
+
 /**
  * Destrói um mapa Leaflet de forma segura, cancelando animações de zoom
  * pendentes para evitar erros "Cannot read properties of null" nos callbacks
@@ -486,8 +522,10 @@ Application
     .directive('sentinelMap', function ($timeout, $injector, capabilitiesService, mapSyncService, sampleMarkerService, i18nService) {
       return {
         template: `
-          <div style="width: 100%; height: 100%;">
+          <div style="width: 100%; height: 100%; position: relative;">
             <div id="sentinel-map-{{::$id}}" style="width: 100%; height: 100%;"></div>
+            <span ng-if="stacConfig && stacPartial" role="status" class="label label-warning"
+                  style="position:absolute;bottom:24px;left:8px;z-index:500;pointer-events:none">{{ 'STAC.PARTIAL' | i18n }}</span>
           </div>
         `,
         scope: {
@@ -497,6 +535,9 @@ Application
           period:    '=',
           year:      '=',
           visparams: '=',
+          pointId: '=?',
+          stacConfig: '=?',
+          stacProfile: '=?',
           sampleMarker: '='
         },
         controller: function ($scope, $element, $injector) {
@@ -603,6 +644,7 @@ Application
           /* ---------- helpers ---------- */
           function buildTileUrl() {
             // Salvar preferência no localStorage
+            if ($scope.stacConfig) return stacTileUrl($scope, 's2_harmonized');
             localStorage.setItem('sentinelVisparam', $scope.selectedVisparam);
             
             // Usar configuração de ambiente se disponível
@@ -635,7 +677,7 @@ Application
             var tileUrl = buildTileUrl();
             console.log('sentinel-map: tile URL =', tileUrl);
             
-            $scope.tileLayer = L.tileLayer(tileUrl, {
+            $scope.tileLayer = campaignTileLayer($scope, $injector, tileUrl, {
               subdomains: ['1', '2', '3', '4', '5'],
               attribution: `Sentinel-2 ${$scope.period} – ${$scope.year}`,
               maxZoom: 18
@@ -688,7 +730,7 @@ Application
             });
 
             /* watchers */
-            $scope.$watchGroup(['period', 'year', 'selectedVisparam'], function (newValues, oldValues) {
+            $scope.$watchGroup(['period', 'year', 'selectedVisparam', 'pointId', 'stacProfile', 'stacConfig', 'stacConfig.month'], function (newValues, oldValues) {
               if ($scope.period && $scope.year) {
                 validateYearAndPeriod();
                 $scope.updateTileLayer();
@@ -729,7 +771,7 @@ Application
             });
 
             /* primeira renderização */
-            fetchCapabilities();
+            if (!$scope.stacConfig) fetchCapabilities();
 
             $scope.selectedVisparam = getCurrentVisparam();
 
@@ -759,6 +801,7 @@ Application
               $scope._destroyed = true;
               mapSyncService.unregister($scope.map);
               if ($scope.tileLayer) {
+                if ($scope.stacConfig && $scope.map) $scope.map.removeLayer($scope.tileLayer);
                 $scope.tileLayer.off();
               }
               if ($scope.map) {
@@ -797,8 +840,10 @@ Application
     .directive('landsatMap', function ($timeout, capabilitiesService, $injector, mapSyncService, sampleMarkerService, i18nService) {
       return {
         template: `
-          <div style="width: 100%; height: 100%;">
+          <div style="width: 100%; height: 100%; position: relative;">
             <div id="landsat-map-{{::$id}}" style="width: 100%; height: 100%;"></div>
+            <span ng-if="stacConfig && stacPartial" role="status" class="label label-warning"
+                  style="position:absolute;bottom:24px;left:8px;z-index:500;pointer-events:none">{{ 'STAC.PARTIAL' | i18n }}</span>
           </div>
         `,
         scope: {
@@ -808,6 +853,9 @@ Application
           period: '=',
           year: '=',
           visparams: '=',
+          pointId: '=?',
+          stacConfig: '=?',
+          stacProfile: '=?',
           sampleMarker: '='
         },
         controller: function ($scope, $element, $injector) {
@@ -926,6 +974,7 @@ Application
           /* ---------- helpers ---------- */
           function buildTileUrl() {
             // Salvar preferência no localStorage
+            if ($scope.stacConfig) return stacTileUrl($scope, 'landsat');
             localStorage.setItem('landsatVisparam', $scope.selectedVisparam);
             
             // Usar configuração de ambiente se disponível
@@ -955,11 +1004,11 @@ Application
             }
 
             if ($scope.tileLayer) {
-              $scope.tileLayer.off();
               $scope.map.removeLayer($scope.tileLayer);
+              $scope.tileLayer.off();
             }
 
-            $scope.tileLayer = L.tileLayer(buildTileUrl(), {
+            $scope.tileLayer = campaignTileLayer($scope, $injector, buildTileUrl(), {
               subdomains: ['1', '2', '3', '4', '5'],
               attribution: `Landsat ${$scope.period} – ${$scope.year}`,
               maxZoom: 18
@@ -1014,7 +1063,7 @@ Application
             });
 
             /* watchers */
-            $scope.$watchGroup(['period', 'year', 'selectedVisparam'], function (newValues, oldValues) {
+            $scope.$watchGroup(['period', 'year', 'selectedVisparam', 'pointId', 'stacProfile', 'stacConfig', 'stacConfig.month'], function (newValues, oldValues) {
               if ($scope.period && $scope.year) {
                 validateYearAndPeriod();
                 $scope.updateTileLayer();
@@ -1055,7 +1104,7 @@ Application
             });
 
             /* primeira renderização */
-            fetchCapabilities();
+            if (!$scope.stacConfig) fetchCapabilities();
 
             $scope.selectedVisparam = getCurrentVisparam();
 
@@ -1085,6 +1134,7 @@ Application
               $scope._destroyed = true;
               mapSyncService.unregister($scope.map);
               if ($scope.tileLayer) {
+                if ($scope.stacConfig && $scope.map) $scope.map.removeLayer($scope.tileLayer);
                 $scope.tileLayer.off();
               }
               if ($scope.map) {

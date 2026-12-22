@@ -1,4 +1,19 @@
 {
+  "STAC": {
+    "MAPGRID": "Abrir ponto no MapGrid",
+    "PARTIAL": "Cobertura incompleta. Tente novamente mais tarde.",
+    "SOURCE": "STAC · Microsoft",
+    "ORIGINAL": "Original",
+    "CALIBRATED": "Calibrada",
+    "TITLE": "Comparação mensal",
+    "YEAR": "Ano",
+    "MONTH": "Mês",
+    "COMPARE": "Comparar imagens",
+    "LOADING": "Carregando imagens…",
+    "EMPTY": "Sem imagem para o período em uma das fontes.",
+    "WAIT": "Aguarde antes de consultar novamente. Prazo em segundos",
+    "ERROR": "Não foi possível comparar as imagens. Confira a campanha e o perfil habilitado."
+  },
   "BDC": {
     "COVERAGE_RADIUS": "Raio de verificação da cobertura (metros)",
     "QUALITY_RADIUS": "Raio de avaliação da qualidade (metros)",

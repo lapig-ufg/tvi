@@ -206,7 +206,7 @@
 
                     <!-- Botões de Ferramentas -->
                     <div class="ferramentas col-xs-12 col-sm-12 col-md-12 col-lg-12" style="padding: 5px 10px;">
-                        <button ng-if="!isWayback" ng-click="changePeriod()" class="btn btn-warning btn-sm" style="margin-right: 5px;">
+                        <button ng-if="!isWayback" ng-click="changePeriod()" ng-disabled="config.stac.month && !isBdc" class="btn btn-warning btn-sm" style="margin-right: 5px;">
                             <i class="glyphicon glyphicon-calendar"></i> {{ 'SUPERVISOR.ACTIONS.CHANGE_PERIOD' | i18n }}
                         </button>
                         <button ng-click="getKml()" class="btn btn-success btn-sm" style="margin-right: 5px;">
@@ -341,6 +341,13 @@
                 </div>
 
                 <!-- Container com Bootstrap Grid -->
+                <span ng-if="config.stac && !isBdc" class="label label-info">{{ 'STAC.SOURCE' | i18n }} · {{(config.stac.mode === 'calibrated' ? 'STAC.CALIBRATED' : 'STAC.ORIGINAL') | i18n}}</span>
+                <label ng-if="config.stac && !isBdc">
+                    {{ 'STAC.MONTH' | i18n }}
+                    <select ng-model="config.stac.month" ng-options="m as (('MONTHS.' + m) | i18n) for m in [1,2,3,4,5,6,7,8,9,10,11,12]">
+                        <option value="">{{periodo}}</option>
+                    </select>
+                </label>
                 <div class="bdc-toolbar" ng-if="isBdc">
                     <strong>{{ 'BDC.TITLE' | i18n }}</strong>
                     <label ng-if="bdc.inspectors.length > 1">{{ 'BDC.INSPECTION' | i18n }}
@@ -364,7 +371,7 @@
                                      inspetor na tela temporal, para as duas telas
                                      referenciarem as células do mesmo jeito. -->
                                 <span>{{(isWayback ? (map.index + 1) + '. ' : '') + formatMapDate(map.date)}}</span>
-                                <span ng-hide="isWayback">{{periodo}}</span>
+                                <span ng-hide="isWayback">{{config.stac.month && !isBdc ? (('MONTHS.' + config.stac.month) | i18n) : periodo}}</span>
                             </div>
                             
                             <span class="planet-button" ng-if="config.imagerySource === 'bdc' || hasMosaicForYear(map.year)" >
@@ -375,7 +382,7 @@
 
                             <!-- Usar landsat-map para mapas dinâmicos Landsat -->
                             <bdc-map ng-if="isBdc" point="point" year="map.year" period="period" config="config" profile="bdcDisplayProfile(map.year, period)" historical="bdcUseHistorical(map.year, period)" preview="bdcIsPreview(map.year, period)" selection-id="bdcSelectionId(map.year, period)"></bdc-map>
-                            <landsat-map ng-if="!isBdc && useDynamicMaps === true && !isSentinel && !useWmsForCurrentPeriod && !isWayback"
+                            <landsat-map stac-config="config.stac" point-id="point._id" ng-if="!isBdc && useDynamicMaps === true && !isSentinel && !useWmsForCurrentPeriod && !isWayback"
                                          lon="point.lon"
                                          lat="point.lat"
                                          zoom="config.zoomLevel"
@@ -386,7 +393,7 @@
                             </landsat-map>
 
                             <!-- Usar sentinel-map para mapas dinâmicos Sentinel -->
-                            <sentinel-map ng-if="!isBdc && useDynamicMaps === true && isSentinel && !useWmsForCurrentPeriod && !isWayback"
+                            <sentinel-map stac-config="config.stac" point-id="point._id" ng-if="!isBdc && useDynamicMaps === true && isSentinel && !useWmsForCurrentPeriod && !isWayback"
                                           lon="point.lon"
                                           lat="point.lat"
                                           zoom="config.zoomLevel"

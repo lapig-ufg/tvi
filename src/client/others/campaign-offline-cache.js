@@ -42,6 +42,11 @@ Application.directive('campaignOfflineCache', function () {
                 if (status.config && !coverageInitialized) {
                     $scope.offline.width = status.config.width;
                     $scope.offline.height = status.config.height;
+                    $scope.offline.monthly = !!status.config.stac_month;
+                    if (status.config.stac_month) {
+                        $scope.offline.year = status.config.years[0];
+                        $scope.offline.month = status.config.stac_month;
+                    }
                     coverageInitialized = true;
                 }
             }
@@ -150,12 +155,24 @@ Application.directive('campaignOfflineCache', function () {
                     $scope.offline.error = 'Informe largura e altura inteiras entre 256 e 2048 pixels.';
                     return;
                 }
+                var payload = { mode: mode, width: width, height: height };
+                if ($scope.campaign.imagerySource === 'stac' &&
+                    (useCoverage ? coverage.stac_month : $scope.offline.monthly)) {
+                    payload.stac_year = useCoverage ? coverage.years[0] : $scope.offline.year;
+                    payload.stac_month = useCoverage ? coverage.stac_month : $scope.offline.month;
+                    if (!Number.isInteger(payload.stac_year) || payload.stac_year < $scope.campaign.initialYear ||
+                        payload.stac_year > $scope.campaign.finalYear || !Number.isInteger(payload.stac_month) ||
+                        payload.stac_month < 1 || payload.stac_month > 12) {
+                        $scope.offline.error = 'Informe um ano da campanha e um mês entre 1 e 12.';
+                        return;
+                    }
+                }
                 function send() {
                     if (!$scope.offlineSupported() || destroyed || pending || $scope.offline.starting || $scope.offlineActive()) return;
                     stopTimer();
                     $scope.offline.starting = true;
                     $scope.offline.error = null;
-                    $http.post(endpoint, { mode: mode, width: width, height: height }, { timeout: cancel.promise })
+                    $http.post(endpoint, payload, { timeout: cancel.promise })
                         .then(function (response) {
                             if (destroyed) return;
                             applyStatus(response.data);

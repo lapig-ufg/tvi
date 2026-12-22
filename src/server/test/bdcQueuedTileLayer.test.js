@@ -7,7 +7,7 @@ const vm = require('node:vm');
 function layer() {
     let service;
     const calls = [], revoked = [], timers = [];
-    const window = { document: { createElement: () => ({ setAttribute() {}, removeAttribute() {} }) },
+    const window = { requestAnimationFrame(fn) { queueMicrotask(fn); }, document: { createElement: () => ({ setAttribute() {}, removeAttribute() {} }) },
         URL: { createObjectURL: () => 'blob:tile', revokeObjectURL: url => revoked.push(url) },
         setTimeout(fn) { const timer = { fn }; timers.push(timer); return timer; }, clearTimeout(timer) { timer.cancelled = true; } };
     const queue = { request(url, callback) { const call = { url, callback }; calls.push(call); return () => { call.cancelled = true; }; } };
@@ -43,4 +43,14 @@ test('tileabort cancela pedidos e falha definitiva é entregue ao mapa', () => {
     c.calls[1].callback(failure);
     assert.equal(completed[0], failure);
     assert.equal(c.service.create('https://outside/image', {}), null);
+});
+
+test('tiles fora da área do ponto não entram na fila HTTP', async () => {
+    const c = layer();
+    const layerAtPoint = c.service.create('/service/points/p/stac/landsat/{x}/{y}/{z}', {}, () => false);
+    const completed = [];
+    const tile = layerAtPoint.createTile({}, (error, element) => completed.push([error, element]));
+    await Promise.resolve();
+    assert.deepEqual(completed, [[null, tile]]);
+    assert.equal(c.calls.length, 0);
 });

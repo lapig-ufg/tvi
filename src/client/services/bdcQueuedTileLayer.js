@@ -1,11 +1,16 @@
 'use strict';
 
 angular.module('application').factory('bdcQueuedTileLayer', function ($window, bdcTileQueue) {
-    return { create: function (url, options) {
+    return { create: function (url, options, withinBounds) {
         if (typeof url !== 'string' || !/^\/service\/[^\\\s]*$/.test(url)) return null;
         var cleanups = [];
         var QueuedLayer = L.TileLayer.extend({
             createTile: function (coords, done) {
+                if (withinBounds && !withinBounds(coords)) {
+                    var blank = $window.document.createElement('div');
+                    $window.requestAnimationFrame(function () { done(null, blank); });
+                    return blank;
+                }
                 var tile = $window.document.createElement('img');
                 var objectUrl, timer, cancelled = false;
                 tile.alt = '';
@@ -22,6 +27,7 @@ angular.module('application').factory('bdcQueuedTileLayer', function ($window, b
                     release();
                     if (!cancelled) done(error, tile);
                 }
+                var layer = this;
                 var cancel = bdcTileQueue.request(this.getTileUrl(coords), function (error, blob) {
                     if (cancelled) return;
                     if (error) { complete(error); return; }
@@ -30,7 +36,7 @@ angular.module('application').factory('bdcQueuedTileLayer', function ($window, b
                     tile.onerror = function () { complete(new Error('BDC image decoding failed')); };
                     timer = $window.setTimeout(function () { complete(new Error('BDC image decoding timeout')); }, 10000);
                     tile.src = objectUrl;
-                });
+                }, withinBounds ? function () { layer.fire('tiledeferred'); } : undefined);
                 tile.bdcCleanup = function () {
                     cancelled = true;
                     cancel();

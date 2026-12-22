@@ -42,13 +42,22 @@ module.exports = function (app) {
         const mode = body.mode || 'start';
         const width = body.width === undefined ? 512 : body.width;
         const height = body.height === undefined ? 512 : body.height;
+        const payload = { mode, width, height };
+        if (body.stac_year !== undefined || body.stac_month !== undefined) {
+            const { stac_year, stac_month } = body;
+            if (!Number.isInteger(stac_year) || stac_year < 1985 || stac_year > 9999 ||
+                !Number.isInteger(stac_month) || stac_month < 1 || stac_month > 12) {
+                return res.status(400).json({ error: 'Ano ou mês inválido para o cache STAC.' });
+            }
+            Object.assign(payload, { stac_year, stac_month });
+        }
         if (!['start', 'retry_failed', 'regenerate'].includes(mode) ||
             ![width, height].every(value => Number.isInteger(value) && value >= 256 && value <= 2048)) {
             return res.status(400).json({ error: 'Operação ou dimensões da cobertura inválidas.' });
         }
         try {
             if (!await existingCampaign(req, res)) return;
-            res.json(await tiles.offlineCampaign(req.params.campaignId, 'post', { mode, width, height }, req));
+            res.json(await tiles.offlineCampaign(req.params.campaignId, 'post', payload, req));
         } catch (error) { failure(res, error); }
     });
 };

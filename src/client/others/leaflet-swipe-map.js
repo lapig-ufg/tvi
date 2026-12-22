@@ -139,7 +139,7 @@ Application.directive('leafletSwipeMap', function($timeout, $injector, sampleMar
                 //     );
                 // }
 
-                var layer = layerConfig.source === 'bdc' ? bdcQueuedTileLayer.create(tileUrl, options) : L.tileLayer(tileUrl, options);
+                var layer = ['stac', 'bdc'].includes(layerConfig.source) ? bdcQueuedTileLayer.create(tileUrl, options) : L.tileLayer(tileUrl, options);
                 if (!layer) return null;
                 if (layerConfig.source === 'bdc') {
                     layer.bdcExploration = true;

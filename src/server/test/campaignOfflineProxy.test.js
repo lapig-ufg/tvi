@@ -67,3 +67,17 @@ test('configuração BDC rejeitada no Tiles preserva erro sem fabricar sucesso',
     assert.equal(res.code, 422);
     assert.doesNotMatch(JSON.stringify(res.data), /secret/);
 });
+
+test('a janela mensal STAC exige ano e mês válidos', async () => {
+    const calls = [];
+    const handlers = routes({ offlineCampaign: async (id, method, body) => calls.push(body) });
+    const params = { campaignId: 'test' };
+    for (const body of [{ stac_year: 2024 }, { stac_month: 8 }, { stac_year: 2024, stac_month: 13 }]) {
+        const res = response();
+        await handlers.post({ params, body }, res);
+        assert.equal(res.code, 400);
+    }
+    const body = { mode: 'start', width: 1344, height: 600, stac_year: 2024, stac_month: 8 };
+    await handlers.post({ params, body }, response());
+    assert.deepEqual(calls, [body]);
+});

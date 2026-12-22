@@ -53,8 +53,8 @@ Application.controller('MosaicDialogController', function ($scope, $uibModalInst
     // Objeto em vez de primitivos: o toggle fica dentro de um ng-if (escopo
     // filho) e o ng-model precisa gravar na mesma referência lida aqui.
     $scope.monthly = {
-        enabled: false,
-        month: new Date().getMonth() + 1
+        enabled: !!(config.stac && config.stac.month),
+        month: (config.stac && config.stac.month) || new Date().getMonth() + 1
     };
     
     // Obter AppConfig se disponível
@@ -67,7 +67,11 @@ Application.controller('MosaicDialogController', function ($scope, $uibModalInst
     }
     
     // Processar capabilities do Sentinel
+    var stacLandsat = config.stac && config.stac.imageType === 'landsat';
+    var stacSentinel = config.stac && config.stac.imageType === 'sentinel-2';
+    var stacBase = '/service/points/' + encodeURIComponent(point._id) + '/stac/';
     $scope.getVisParams = function() {
+        if (stacSentinel) return config.stac.profiles;
         if (!Array.isArray($scope.tilesCapabilities) || !$scope.tilesCapabilities.length) return [];
         const collection = $scope.tilesCapabilities.find(col => col.satellite === 'sentinel');
         if (!collection || !collection.visparam) return [];
@@ -78,6 +82,7 @@ Application.controller('MosaicDialogController', function ($scope, $uibModalInst
     
     // Processar capabilities do Landsat
     $scope.getLandsatVisParams = function() {
+        if (stacLandsat) return config.stac.profiles;
         if (!$scope.tilesCapabilities || !$scope.tilesCapabilities.length) return [];
         const collection = $scope.tilesCapabilities.find(col => col.satellite === 'landsat');
         if (!collection || !collection.visparam) return [];
@@ -200,14 +205,17 @@ Application.controller('MosaicDialogController', function ($scope, $uibModalInst
         if (!updateOnlyRight) {
             if ($scope.hasLandsatImageForYear($scope.year) && $scope.selectedLandsatVisparam) {
                 $scope.leftMapConfig = {
+                    source: stacLandsat ? 'stac' : undefined,
+                    baseUrl: stacLandsat ? stacBase : undefined,
                     collection: 'landsat',
-                    period: $scope.period,
+                    period: stacLandsat && config.stac.month ? 'MONTH' : $scope.period,
+                    month: stacLandsat ? config.stac.month : null,
                     year: $scope.year,
                     visparam: $scope.selectedLandsatVisparam,
                     attribution: 'Landsat ' + $scope.year,
                     bounds: $scope.map.bounds
                 };
-                $scope.leftLayerLabel = 'Landsat ' + $scope.year + ' - ' + getPeriodLabel($scope.period);
+                $scope.leftLayerLabel = 'Landsat ' + $scope.year + ' - ' + (stacLandsat && config.stac.month ? $scope.getMonthName(config.stac.month) : getPeriodLabel($scope.period));
             } else {
                 $scope.leftMapConfig = null;
                 $scope.leftLayerLabel = i18nService.translate('MOSAIC.LANDSAT_UNAVAILABLE');
@@ -222,6 +230,8 @@ Application.controller('MosaicDialogController', function ($scope, $uibModalInst
             var sentinelMonth = $scope.monthly.enabled ? $scope.monthly.month : null;
             
             $scope.rightMapConfig = {
+                source: stacSentinel ? 'stac' : undefined,
+                baseUrl: stacSentinel ? stacBase : undefined,
                 collection: 's2_harmonized',
                 period: sentinelPeriod,
                 year: $scope.year,

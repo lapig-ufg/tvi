@@ -296,3 +296,18 @@ test('configurações BDC inválidas impedem todas as ações de geração', asy
         assert.equal(p.calls.length, 1);
     }
 });
+
+test('o cache mensal STAC preserva o período ao redisparar falhas', async () => {
+    const p = panel({ details: 'true' });
+    Object.assign(p.scope.campaign, { imagerySource: 'stac', initialYear: 2020, finalYear: 2024 });
+    const config = { width: 1344, height: 600, years: [2024], stac_month: 8 };
+    p.calls[0].d.resolve({ data: { status: 'blocked', config } });
+    await tick();
+    assert.equal(p.scope.offline.month, 8);
+    p.scope.offline.month = 3;
+    p.scope.startOffline('retry_failed');
+    await tick();
+    assert.deepEqual({ ...p.calls[1].args[1] }, {
+        mode: 'retry_failed', width: 1344, height: 600, stac_year: 2024, stac_month: 8
+    });
+});

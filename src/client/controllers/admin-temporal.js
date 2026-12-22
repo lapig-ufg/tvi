@@ -3,6 +3,35 @@
 Application.controller('adminTemporalController', function ($rootScope, $scope, $location, $interval, $window, requester, fakeRequester, util, AdminPages, $timeout, i18nService, NotificationDialog, $routeParams, $http, $injector, sampleMarkerService) {
     var destroyed = false;
     var removalPending = false;
+    $scope.compareStac = function() {
+        var pilot = $scope.stacPilot;
+        if (destroyed || !pilot || pilot.busy || Date.now() < pilot.retryAt) return;
+        pilot.busy = true;
+        pilot.result = null;
+        pilot.message = null;
+        var params = {year: pilot.year, month: pilot.month, visparam: pilot.profile, compare: '1'};
+        var path = '/service/points/' + encodeURIComponent($scope.point._id) + '/stac-pilot';
+        return $http.get(path, {params: params}).then(function(response) {
+            if (destroyed || pilot !== $scope.stacPilot) return;
+            if (response.status === 204) pilot.message = 'STAC.EMPTY';
+            else if (response.data && response.data.gee && response.data.stac) pilot.result = response.data;
+            else pilot.message = 'STAC.ERROR';
+        }, function(response) {
+            if (destroyed || pilot !== $scope.stacPilot) return;
+            if (response.status === 429 || response.status === 503) {
+                var seconds = Number(response.headers('Retry-After')) || 30;
+                pilot.retryAt = Date.now() + seconds * 1000;
+                pilot.message = 'STAC.WAIT';
+                pilot.seconds = seconds;
+                $timeout(function() {
+                    if (!destroyed && $scope.stacPilot === pilot && pilot.message === 'STAC.WAIT' &&
+                        Date.now() >= pilot.retryAt) pilot.message = null;
+                }, seconds * 1000);
+            } else {
+                pilot.message = 'STAC.ERROR';
+            }
+        }).finally(function() { pilot.busy = false; });
+    };
     var counterTimer = null;
     var generateMaps;
     var fallbackVisparamNames = [];
@@ -156,6 +185,7 @@ Application.controller('adminTemporalController', function ($rootScope, $scope, 
             // Definir campaign no scope para uso nas funções
             $scope.campaign = campaign;
             $scope.isBdc = campaign.imagerySource === 'bdc';
+            $scope.isStac = campaign.imagerySource === 'stac';
             
             $scope.showloading = false;
             $scope.size = 4;
@@ -164,6 +194,8 @@ Application.controller('adminTemporalController', function ($rootScope, $scope, 
             $scope.periodo = i18nService.translate('PERIODS.DRY');
             $scope.pointEnabled = true;
             $scope.config = {
+                stac: $scope.isStac ? { mode: campaign.stacVisualization, imageType: campaign.imageType,
+                    profiles: campaign.visParams, profile: campaign.defaultVisParam || campaign.visParams[0] } : null,
                 initialYear: campaign.initialYear,
                 finalYear: campaign.finalYear,
                 zoomLevel: campaign.zoomLevel || 13,
@@ -597,6 +629,14 @@ Application.controller('adminTemporalController', function ($rootScope, $scope, 
             if ($scope.isBdc) return;
             $scope.periodo = i18nService.translate($scope.period === 'WET' ? 'PERIODS.WET' : 'PERIODS.DRY');
 
+            if ($scope.isStac) {
+                for (var year = $scope.config.initialYear; year <= $scope.config.finalYear; year++) {
+                    var index = $scope.maps.length;
+                    $scope.maps.push({ year: year, index: index, date: new Date(year, 0, 1) });
+                    $scope.mapStates[index] = { visible: false, loading: false };
+                }
+                return;
+            }
             if ($scope.isSentinel) {
                 generateSentinelMaps();
             } else {
@@ -1061,6 +1101,17 @@ Application.controller('adminTemporalController', function ($rootScope, $scope, 
             $scope.onSubmission = false;
             $scope.pointLoaded = true;
             $scope.point = data.point;
+            var profiles = data.campaign.visParams;
+            $scope.mapGridUrl = data.mapGridUrl;
+            $scope.stacPilot = null;
+            if (data.stacPilot === true && ['landsat', 'sentinel-2'].includes(data.campaign.imageType) && data.campaign.useDynamicMaps === true &&
+                data.campaign.imagerySource !== 'bdc' && Array.isArray(profiles) && profiles.length) {
+                $scope.stacPilot = {
+                    sentinel: data.campaign.imageType === 'sentinel-2',
+                    year: data.campaign.finalYear, month: 1, retryAt: 0,
+                    profile: profiles.includes($scope.landsatVisparam) ? $scope.landsatVisparam : profiles[0]
+                };
+            }
             $rootScope.total = data.total;
             $rootScope.count = data.count;
             $rootScope.current = data.current;

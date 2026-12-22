@@ -38,7 +38,7 @@
                 <!-- Ferramentas - sempre visíveis -->
                 <div class="col-xs-12 col-sm-12 col-md-12 col-lg-12" style="margin-top: 15px;">
                         <legend>{{ 'TEMPORAL.TOOLS.TITLE' | i18n }}:</legend>
-                        <input ng-if="!isWayback" style="margin-top: 0px;" ng-click="changePeriod()" type="button" class="btn btn-warning"
+                        <input ng-if="!isWayback" style="margin-top: 0px;" ng-click="changePeriod()" ng-disabled="config.stac.month && !isBdc" type="button" class="btn btn-warning"
                                value="{{ 'TEMPORAL.TOOLS.CHANGE_PERIOD' | i18n }}">
                         <input ng-show="showPointInfo && !isObjectEmpty(point)" style="margin-top: 0px;" ng-click="getKml()" type="button" class="btn btn-success"
                                value="{{ 'TEMPORAL.TOOLS.GOOGLE_EARTH' | i18n }}">
@@ -352,6 +352,13 @@
                      class="alert alert-warning" style="margin: 10px;">
                     {{ 'TEMPORAL.MAP.WAYBACK_NO_IMAGES' | i18n }}
                 </div>
+                <span ng-if="config.stac && !isBdc" class="label label-info">{{ 'STAC.SOURCE' | i18n }} · {{(config.stac.mode === 'calibrated' ? 'STAC.CALIBRATED' : 'STAC.ORIGINAL') | i18n}}</span>
+                <label ng-if="config.stac && !isBdc">
+                    {{ 'STAC.MONTH' | i18n }}
+                    <select ng-model="config.stac.month" ng-options="m as (('MONTHS.' + m) | i18n) for m in [1,2,3,4,5,6,7,8,9,10,11,12]">
+                        <option value="">{{periodo}}</option>
+                    </select>
+                </label>
                 <div class="bdc-toolbar" ng-if="isBdc">
                     <strong>{{ 'BDC.TITLE' | i18n }}</strong>
                     <label>{{ 'BDC.AVAILABLE_PROFILES' | i18n }}
@@ -369,7 +376,7 @@
                                      inspetor correlacionar com as faixas exibidas no
                                      seletor de datas do formulário. -->
                                 <span>{{(isWayback ? (map.index + 1) + '. ' : '') + formatMapDate(map.date)}}</span>
-                                <span ng-hide="isWayback">{{periodo}}</span>
+                                <span ng-hide="isWayback">{{config.stac.month && !isBdc ? (('MONTHS.' + config.stac.month) | i18n) : periodo}}</span>
                             </div>
 
                             <!-- Botão do Planet Mosaics -->
@@ -381,7 +388,7 @@
 
                             <!-- Usar landsat-map para mapas dinâmicos Landsat -->
                             <bdc-map ng-if="isBdc" point="point" year="map.year" period="period" config="config" profile="bdc.profile" on-viewed="bdcViewed(reference)"></bdc-map>
-                            <landsat-map ng-if="!isBdc && useDynamicMaps === true && !isSentinel && !useWmsForCurrentPeriod && !isWayback"
+                            <landsat-map stac-config="config.stac" point-id="point._id" ng-if="!isBdc && useDynamicMaps === true && !isSentinel && !useWmsForCurrentPeriod && !isWayback"
                                          lon="point.lon"
                                          lat="point.lat"
                                          zoom="config.zoomLevel"
@@ -392,7 +399,7 @@
                             </landsat-map>
 
                             <!-- Usar sentinel-map para mapas dinâmicos Sentinel -->
-                            <sentinel-map ng-if="!isBdc && useDynamicMaps === true && isSentinel && !useWmsForCurrentPeriod && !isWayback"
+                            <sentinel-map stac-config="config.stac" point-id="point._id" ng-if="!isBdc && useDynamicMaps === true && isSentinel && !useWmsForCurrentPeriod && !isWayback"
                                           lon="point.lon"
                                           lat="point.lat"
                                           zoom="config.zoomLevel"

@@ -46,8 +46,8 @@ function parseQuery(input) {
         filters[field] = (value === 'true') === defaultValue ? { $ne: !defaultValue } : !defaultValue;
     }
     const source = text(query, 'imagerySource');
-    if (source && source !== 'legacy' && source !== 'bdc') throw invalid('imagerySource');
-    if (source) clauses.push({ imagerySource: source === 'bdc' ? 'bdc' : { $ne: 'bdc' } });
+    if (source && !['legacy', 'bdc', 'stac'].includes(source)) throw invalid('imagerySource');
+    if (source) clauses.push({ imagerySource: source === 'legacy' ? { $nin: ['bdc', 'stac'] } : source });
     const bdcFields = { bdcCollection: 'collection', bdcSelectionStrategy: 'selectionStrategy', bdcDefaultProfile: 'defaultProfile' };
     for (const key of Object.keys(bdcFields)) {
         const value = text(query, key);
@@ -183,11 +183,11 @@ async function filterOptions(campaigns) {
         return [key, clean];
     }));
     const data = Object.fromEntries(entries);
-    const [bdc, legacy, defaultZoom] = await Promise.all([
-        campaigns.count({ imagerySource: 'bdc' }), campaigns.count({ imagerySource: { $ne: 'bdc' } }),
-        campaigns.count({ zoomLevel: null })
+    const [bdc, legacy, defaultZoom, stac] = await Promise.all([
+        campaigns.count({ imagerySource: 'bdc' }), campaigns.count({ imagerySource: { $nin: ['bdc', 'stac'] } }),
+        campaigns.count({ zoomLevel: null }), campaigns.count({ imagerySource: 'stac' })
     ]);
-    data.imagerySources = [bdc ? 'bdc' : null, legacy ? 'legacy' : null].filter(Boolean);
+    data.imagerySources = [bdc ? 'bdc' : null, stac ? 'stac' : null, legacy ? 'legacy' : null].filter(Boolean);
     if (defaultZoom && !data.zoomLevels.includes(13)) data.zoomLevels.push(13);
     data.zoomLevels = data.zoomLevels.filter(value => Number.isInteger(value) && value >= 10 && value <= 18).sort((a, b) => a - b);
     return data;
