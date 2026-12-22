@@ -1,5 +1,11 @@
 {
   "STAC": {
+    "MONTHS_DONE": "meses processados",
+    "PROCESSING": "Série parcial em processamento.",
+    "MISSING": "Cenas indisponíveis",
+    "SERIES_EMPTY": "Nenhuma observação válida no período.",
+    "SERIES_ERROR": "Série STAC indisponível.",
+    "RETRY": "Tentar novamente",
     "MAPGRID": "Abrir ponto no MapGrid",
     "PARTIAL": "Cobertura incompleta. Tente novamente mais tarde.",
     "SOURCE": "STAC · Microsoft",

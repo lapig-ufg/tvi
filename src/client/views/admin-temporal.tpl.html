@@ -1175,7 +1175,9 @@
                    ng-class="{rotated: accordions.timeseries}"></i>
             </div>
             <div class="accordion-content" ng-class="{active: accordions.timeseries}">
-                <div class="charts-grid">
+                <stac-series ng-if="config.stac && showTimeseries && accordions.timeseries && point._id"
+                             point-id="point._id" first="config.initialYear" last="config.finalYear"></stac-series>
+                <div class="charts-grid" ng-hide="config.stac">
                     <div class="chart-container" ng-show="showChartsLandsat">
                         <h4 class="chart-title">{{ 'SUPERVISOR.CHARTS.LANDSAT_SERIES' | i18n }}</h4>
                         <div id="LANDSAT"></div>

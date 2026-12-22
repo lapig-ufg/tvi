@@ -171,7 +171,7 @@ Application.controller('temporalController', function ($rootScope, $scope, $loca
         $scope.showTimeseriesCharts = !$scope.showTimeseriesCharts;
         
         // Se estiver mostrando os gráficos e ainda não foram carregados, carregá-los
-        if ($scope.showTimeseriesCharts && $scope.point && !$scope.isChaco) {
+        if ($scope.showTimeseriesCharts && $scope.point && !$scope.isChaco && !$scope.config.stac) {
             createModisChart();
             if (createModisNdwiChart) createModisNdwiChart();
             createLandsatChart();
@@ -181,12 +181,22 @@ Application.controller('temporalController', function ($rootScope, $scope, $loca
 
     // Função para atualizar o filtro de período dos gráficos
     $scope.updateChartFilter = function() {
+        if ($scope.config.stac) {
+            if (Number.isInteger($scope.chartFilterStartYear) && Number.isInteger($scope.chartFilterEndYear) &&
+                $scope.chartFilterStartYear >= $scope.config.initialYear && $scope.chartFilterEndYear <= $scope.config.finalYear &&
+                $scope.chartFilterStartYear <= $scope.chartFilterEndYear) {
+                $scope.seriesRange = { first: $scope.chartFilterStartYear, last: $scope.chartFilterEndYear };
+            } else {
+                NotificationDialog.warning(i18nService.translate('ALERTS.INVALID_DATE_RANGE'));
+            }
+            return;
+        }
         // Validar os anos
         if ($scope.chartFilterStartYear && $scope.chartFilterEndYear &&
             $scope.chartFilterStartYear <= $scope.chartFilterEndYear) {
 
             // Recriar os gráficos com o novo filtro
-            if ($scope.showTimeseriesCharts && $scope.point && !$scope.isChaco) {
+            if ($scope.showTimeseriesCharts && $scope.point && !$scope.isChaco && !$scope.config.stac) {
                 createModisChart();
                 if (createModisNdwiChart) createModisNdwiChart();
                 createLandsatChart();
@@ -967,6 +977,11 @@ Application.controller('temporalController', function ($rootScope, $scope, $loca
             requester._get('campaign/config', {}, function(config) {
                 if (config) {
                     bdcGrid.configure(config);
+                    if ($scope.config.stac) {
+                        $scope.seriesRange = { first: config.initialYear, last: config.finalYear };
+                        $scope.chartFilterStartYear = config.initialYear;
+                        $scope.chartFilterEndYear = config.finalYear;
+                    }
                     // Aplicado antes do callback: generateMaps roda nele e a grade
                     // nasce com o zoom configurado, mesmo que a cópia da campanha na
                     // sessão de login esteja desatualizada.
@@ -1154,6 +1169,7 @@ Application.controller('temporalController', function ($rootScope, $scope, $loca
                 if ($scope.autoLoadTimeseries && $scope.showTimeseries &&
                     $scope.point && !$scope.isChaco) {
                     $scope.showTimeseriesCharts = true;
+                    if ($scope.config.stac) return;
                     if (typeof createModisChart === 'function') createModisChart();
                     if (typeof createModisNdwiChart === 'function') createModisNdwiChart();
                     if (typeof createLandsatChart === 'function') createLandsatChart();

@@ -455,10 +455,10 @@
                         <div ng-show="showTimeseriesCharts" style="display: inline-block; margin-left: 20px;">
                             <label style="margin-right: 10px;">{{ 'SUPERVISOR.CHARTS.FILTER_PERIOD' | i18n }}:</label>
                             <input type="number" ng-model="chartFilterStartYear" placeholder="{{ 'SUPERVISOR.CHARTS.START_YEAR' | i18n }}" 
-                                   style="width: 100px; margin-right: 10px;" min="1985" max="2025">
+                                   style="width: 100px; margin-right: 10px;" ng-attr-min="{{config.stac ? config.initialYear : 1985}}" ng-attr-max="{{config.finalYear}}">
                             <label style="margin-right: 10px;">{{ 'SUPERVISOR.CHARTS.UNTIL' | i18n }}</label>
                             <input type="number" ng-model="chartFilterEndYear" placeholder="{{ 'SUPERVISOR.CHARTS.END_YEAR' | i18n }}" 
-                                   style="width: 100px; margin-right: 10px;" min="1985" max="2025">
+                                   style="width: 100px; margin-right: 10px;" ng-attr-min="{{config.stac ? config.initialYear : 1985}}" ng-attr-max="{{config.finalYear}}">
                             <button type="button" class="btn btn-sm btn-info" ng-click="updateChartFilter()">
                                 {{ 'COMMON.APPLY' | i18n }}
                             </button>
@@ -466,7 +466,9 @@
                     </h4>
                 </div>
                 
-                <div class="panel-body" ng-show="showTimeseriesCharts && showTimeseries">
+                <stac-series class="panel-body" ng-if="config.stac && showTimeseriesCharts && showTimeseries && point._id"
+                                 point-id="point._id" first="seriesRange.first" last="seriesRange.last"></stac-series>
+                    <div class="panel-body" ng-show="!config.stac && showTimeseriesCharts && showTimeseries">
                     <fieldset ng-show="showChartsLandsat">
                         <span style="font-size: 18px; font-weight: bold;">{{ 'SUPERVISOR.CHARTS.LANDSAT_SERIES' | i18n }}:</span>
                         <div id="LANDSAT"></div>

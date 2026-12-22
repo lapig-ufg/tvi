@@ -1122,7 +1122,7 @@ Application.controller('adminTemporalController', function ($rootScope, $scope, 
             getCampaignMatadata();
 
             generateMaps();
-            if (!$scope.isChaco && $scope.showTimeseries) {
+            if (!$scope.isChaco && $scope.showTimeseries && !$scope.isStac) {
                 createModisChart();
                 createModisNdwiChart();
                 createLandsatChart();

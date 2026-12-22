@@ -1,5 +1,11 @@
 {
   "STAC": {
+    "MONTHS_DONE": "bulan diproses",
+    "PROCESSING": "Deret waktu sedang diproses.",
+    "MISSING": "Citra tidak tersedia",
+    "SERIES_EMPTY": "Tidak ada pengamatan valid pada periode ini.",
+    "SERIES_ERROR": "Deret waktu STAC tidak tersedia.",
+    "RETRY": "Coba lagi",
     "MAPGRID": "Buka titik di MapGrid",
     "PARTIAL": "Cakupan tidak lengkap. Coba lagi nanti.",
     "SOURCE": "STAC · Microsoft",
