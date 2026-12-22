@@ -1,6 +1,7 @@
 'use strict';
 
 const axios = require('axios');
+const { serviceToken } = require('./stacToken');
 const { countHumanInspections } = require('./usernameMatcher');
 
 async function candidates(points, filter, current, block) {
@@ -22,7 +23,7 @@ async function candidates(points, filter, current, block) {
 
 async function schedule(app, points, campaign, filter, current, block) {
     if (campaign.imagerySource !== 'stac') return;
-    const token = process.env.TILES_STAC_SERVICE_TOKEN ?? process.env.STAC_SERVICE_TOKEN;
+    const token = serviceToken();
     if (!token || token.length < 32 || /\s/.test(token)) return;
     const url = new URL('/api/layers/stac/inspection', app.config.tilesApi.baseUrl);
     if (url.protocol !== 'https:' || url.username || url.password) return;

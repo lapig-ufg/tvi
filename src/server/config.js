@@ -1,6 +1,7 @@
 var appRoot = require('app-root-path');
 
 module.exports = function(app) {
+    if (process.env.TILES_STAC_SERVICE_TOKEN_FILE) require('./services/stacToken').serviceToken();
 	//appRoot faz parte da documentação do js
 	var config = {
 		"appRoot": appRoot, 

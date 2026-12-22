@@ -1,0 +1,14 @@
+version: '3.8'
+services:
+  tvi:
+    environment:
+      TILES_API_URL: https://tiles.lapig.iesa.ufg.br
+      MAPGRID_URL: https://tiles.lapig.iesa.ufg.br/tiles/
+      TILES_STAC_SERVICE_TOKEN_FILE: /run/secrets/stac_service_token
+    secrets:
+      - stac_service_token
+
+secrets:
+  stac_service_token:
+    external: true
+    name: ${STAC_SECRET_NAME:-lapig_stac_service_v1}

@@ -1,6 +1,7 @@
 'use strict';
 
 const axios = require('axios');
+const { serviceToken } = require('../services/stacToken');
 const { validateBdcConfig } = require('../services/campaignBdcConfig');
 
 function tileRequest({ campaign, point }, params, query) {
@@ -38,7 +39,7 @@ module.exports = function (app) {
             const tile = await current();
             if (!tile) return res.sendStatus(422);
             const url = new URL(tile.path, app.config.tilesApi.baseUrl);
-            const token = process.env.TILES_STAC_SERVICE_TOKEN ?? process.env.STAC_SERVICE_TOKEN;
+            const token = serviceToken();
             if (url.protocol !== 'https:' || url.username || url.password || !token || token.length < 32 || /\s/.test(token)) {
                 return res.sendStatus(503);
             }
