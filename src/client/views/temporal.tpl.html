@@ -38,7 +38,7 @@
                 <!-- Ferramentas - sempre visíveis -->
                 <div class="col-xs-12 col-sm-12 col-md-12 col-lg-12" style="margin-top: 15px;">
                         <legend>{{ 'TEMPORAL.TOOLS.TITLE' | i18n }}:</legend>
-                        <input ng-if="!isWayback" style="margin-top: 0px;" ng-click="changePeriod()" ng-disabled="config.stac.month && !isBdc" type="button" class="btn btn-warning"
+                        <input ng-if="!isWayback && (!config.stac || isBdc)" style="margin-top: 0px;" ng-click="changePeriod()" type="button" class="btn btn-warning"
                                value="{{ 'TEMPORAL.TOOLS.CHANGE_PERIOD' | i18n }}">
                         <input ng-show="showPointInfo && !isObjectEmpty(point)" style="margin-top: 0px;" ng-click="getKml()" type="button" class="btn btn-success"
                                value="{{ 'TEMPORAL.TOOLS.GOOGLE_EARTH' | i18n }}">
@@ -314,35 +314,35 @@
         </div>
         <div ng-hide="isObjectEmpty(point) && pointLoaded" class="col-xs-12 col-sm-12 col-md-10 col-lg-10 main-content">
             <div class="row">
-                <!-- ng-show e ng-hide no mesmo elemento disputam a mesma classe CSS
-     (ng-hide) e o resultado depende da ordem dos watchers — o título
-     Landsat vazava em campanhas Wayback. Expressão única resolve. -->
-<span ng-show="pointLoaded && !isSentinel && !isWayback && !isBdc" class="pull-left" style="font-weight: bold; font-size: 18px; margin:9px 5px 5px 5px;">
-                    {{ 'TEMPORAL.MAP.LANDSAT_IMAGES' | i18n }}
-                </span>
+                <div class="imagery-controls" ng-hide="isBdc">
+                    <span ng-show="pointLoaded && !isSentinel && !isWayback && !isBdc" class="imagery-title">
+                        {{ 'TEMPORAL.MAP.LANDSAT_IMAGES' | i18n }}
+                    </span>
 
-                <!-- Seletor de visparam Landsat baseado nos visparams da campanha -->
-                <div ng-show="!isBdc && !isSentinel && availableVisParams.length > 0 && pointLoaded" class="pull-left" style="margin: 5px 0 5px 20px;">
-                    <visparam-selector visparams="availableVisParams"
-                                      ng-model="landsatVisparam"
-                                      on-change="updateLandsatVisparam()">
-                    </visparam-selector>
-                </div>
+                    <div ng-show="!isBdc && !isWayback && !isSentinel && availableVisParams.length > 0 && pointLoaded" class="imagery-profiles">
+                        <visparam-selector visparams="availableVisParams"
+                                          ng-model="landsatVisparam"
+                                          on-change="updateLandsatVisparam()">
+                        </visparam-selector>
+                    </div>
 
-                <span ng-show="isSentinel && !isBdc" class="pull-left" style="font-weight: bold; font-size: 18px; margin:5px 5px 5px 5px;">
-                    {{ 'TEMPORAL.MAP.SENTINEL_IMAGES' | i18n }}
-                </span>
+                    <span ng-show="isSentinel && !isBdc" class="imagery-title">
+                        {{ 'TEMPORAL.MAP.SENTINEL_IMAGES' | i18n }}
+                    </span>
 
-                <span ng-show="isWayback" class="pull-left" style="font-weight: bold; font-size: 18px; margin:5px 5px 5px 5px;">
-                    {{ 'TEMPORAL.MAP.WAYBACK_IMAGES' | i18n }}
-                </span>
+                    <span ng-show="isWayback" class="imagery-title">
+                        {{ 'TEMPORAL.MAP.WAYBACK_IMAGES' | i18n }}
+                    </span>
 
-                <!-- Seletor de visparam Sentinel baseado nos visparams da campanha -->
-                <div ng-show="!isBdc && isSentinel && availableSentinelVisParams.length > 0 && pointLoaded" class="pull-left" style="margin: 5px 0 5px 20px;">
-                    <visparam-selector visparams="availableSentinelVisParams"
-                                      ng-model="sentinelVisparam"
-                                      on-change="updateSentinelVisparam()">
-                    </visparam-selector>
+                    <div ng-show="!isBdc && isSentinel && availableSentinelVisParams.length > 0 && pointLoaded" class="imagery-profiles">
+                        <visparam-selector visparams="availableSentinelVisParams"
+                                          ng-model="sentinelVisparam"
+                                          on-change="updateSentinelVisparam()">
+                        </visparam-selector>
+                    </div>
+
+                    <stac-period ng-if="config.stac && !isBdc && !isWayback" config="config.stac"
+                                 period="period" on-season="changePeriod(season, keepMonth)"></stac-period>
                 </div>
 
             </div>
@@ -352,13 +352,6 @@
                      class="alert alert-warning" style="margin: 10px;">
                     {{ 'TEMPORAL.MAP.WAYBACK_NO_IMAGES' | i18n }}
                 </div>
-                <span ng-if="config.stac && !isBdc" class="label label-info">{{ 'STAC.SOURCE' | i18n }} · {{(config.stac.mode === 'calibrated' ? 'STAC.CALIBRATED' : 'STAC.ORIGINAL') | i18n}}</span>
-                <label ng-if="config.stac && !isBdc">
-                    {{ 'STAC.MONTH' | i18n }}
-                    <select ng-model="config.stac.month" ng-options="m as (('MONTHS.' + m) | i18n) for m in [1,2,3,4,5,6,7,8,9,10,11,12]">
-                        <option value="">{{periodo}}</option>
-                    </select>
-                </label>
                 <div class="bdc-toolbar" ng-if="isBdc">
                     <strong>{{ 'BDC.TITLE' | i18n }}</strong>
                     <label>{{ 'BDC.AVAILABLE_PROFILES' | i18n }}

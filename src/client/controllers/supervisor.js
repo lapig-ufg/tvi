@@ -390,8 +390,13 @@ Application.controller('supervisorController', function ($rootScope, $scope, $lo
             requester._post('points/next-point', {"point": formPoint}, loadPoint);
         }
 
-        $scope.changePeriod = function () {
-            var newPeriod = $scope.period === 'DRY' ? 'WET' : 'DRY';
+        $scope.changePeriod = function (season, keepMonth) {
+            if (season === $scope.period) {
+                if (!keepMonth && $scope.config.stac) $scope.config.stac.month = null;
+                return;
+            }
+            if (season && $scope.config.stac) $scope.config.stac.month = null;
+            var newPeriod = season || ($scope.period === 'DRY' ? 'WET' : 'DRY');
             var scrollPosition = window.pageYOffset || document.documentElement.scrollTop;
 
             if ($scope.newValue == undefined)

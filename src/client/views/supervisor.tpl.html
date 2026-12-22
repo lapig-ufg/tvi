@@ -206,7 +206,7 @@
 
                     <!-- Botões de Ferramentas -->
                     <div class="ferramentas col-xs-12 col-sm-12 col-md-12 col-lg-12" style="padding: 5px 10px;">
-                        <button ng-if="!isWayback" ng-click="changePeriod()" ng-disabled="config.stac.month && !isBdc" class="btn btn-warning btn-sm" style="margin-right: 5px;">
+                        <button ng-if="!isWayback && (!config.stac || isBdc)" ng-click="changePeriod()" class="btn btn-warning btn-sm" style="margin-right: 5px;">
                             <i class="glyphicon glyphicon-calendar"></i> {{ 'SUPERVISOR.ACTIONS.CHANGE_PERIOD' | i18n }}
                         </button>
                         <button ng-click="getKml()" class="btn btn-success btn-sm" style="margin-right: 5px;">
@@ -308,31 +308,34 @@
         </div>
         <div class="col-xs-12 col-sm-12 col-md-12 col-lg-12" style="margin-top: 380px;">
             <div class="row">
-                <span ng-hide="isSentinel || isWayback || isBdc" class="pull-left" style="font-weight: bold; font-size: 18px; margin:5px 5px 5px 5px;">
-                    {{ 'SUPERVISOR.MAP.LANDSAT_IMAGES' | i18n }}
-                </span>
+                <div class="imagery-controls" ng-hide="isBdc">
+                    <span ng-hide="isSentinel || isWayback || isBdc" class="imagery-title">
+                        {{ 'SUPERVISOR.MAP.LANDSAT_IMAGES' | i18n }}
+                    </span>
 
-                <!-- Seletor de visparam Landsat baseado nos visparams da campanha -->
-                <div ng-show="!isBdc && !isSentinel && availableVisParams.length > 0 && point" class="pull-left" style="margin: 5px 0 5px 20px;">
-                    <visparam-selector visparams="availableVisParams"
-                                      ng-model="landsatVisparam"
-                                      on-change="updateLandsatVisparam()">
-                    </visparam-selector>
-                </div>
-                <span ng-show="isSentinel && !isBdc" class="pull-left" style="font-weight: bold; font-size: 18px; margin:5px 5px 5px 5px;">
-                    {{ 'SUPERVISOR.MAP.SENTINEL_IMAGES' | i18n }}
-                </span>
+                    <div ng-show="!isBdc && !isWayback && !isSentinel && availableVisParams.length > 0 && point" class="imagery-profiles">
+                        <visparam-selector visparams="availableVisParams"
+                                          ng-model="landsatVisparam"
+                                          on-change="updateLandsatVisparam()">
+                        </visparam-selector>
+                    </div>
+                    <span ng-show="isSentinel && !isBdc" class="imagery-title">
+                        {{ 'SUPERVISOR.MAP.SENTINEL_IMAGES' | i18n }}
+                    </span>
 
-                <span ng-show="isWayback" class="pull-left" style="font-weight: bold; font-size: 18px; margin:5px 5px 5px 5px;">
-                    {{ 'TEMPORAL.MAP.WAYBACK_IMAGES' | i18n }}
-                </span>
+                    <span ng-show="isWayback" class="imagery-title">
+                        {{ 'TEMPORAL.MAP.WAYBACK_IMAGES' | i18n }}
+                    </span>
 
-                <!-- Seletor de visparam Sentinel baseado nos visparams da campanha -->
-                <div ng-show="!isBdc && isSentinel && availableSentinelVisParams.length > 0 && point" class="pull-left" style="margin: 5px 0 5px 20px;">
-                    <visparam-selector visparams="availableSentinelVisParams"
-                                      ng-model="sentinelVisparam"
-                                      on-change="updateSentinelVisparam()">
-                    </visparam-selector>
+                    <div ng-show="!isBdc && isSentinel && availableSentinelVisParams.length > 0 && point" class="imagery-profiles">
+                        <visparam-selector visparams="availableSentinelVisParams"
+                                          ng-model="sentinelVisparam"
+                                          on-change="updateSentinelVisparam()">
+                        </visparam-selector>
+                    </div>
+
+                    <stac-period ng-if="config.stac && !isBdc && !isWayback" config="config.stac"
+                                 period="period" on-season="changePeriod(season, keepMonth)"></stac-period>
                 </div>
 
                 <div ng-if="isWayback && pointLoaded && !waybackGridLoading && maps.length === 0"
@@ -341,13 +344,6 @@
                 </div>
 
                 <!-- Container com Bootstrap Grid -->
-                <span ng-if="config.stac && !isBdc" class="label label-info">{{ 'STAC.SOURCE' | i18n }} · {{(config.stac.mode === 'calibrated' ? 'STAC.CALIBRATED' : 'STAC.ORIGINAL') | i18n}}</span>
-                <label ng-if="config.stac && !isBdc">
-                    {{ 'STAC.MONTH' | i18n }}
-                    <select ng-model="config.stac.month" ng-options="m as (('MONTHS.' + m) | i18n) for m in [1,2,3,4,5,6,7,8,9,10,11,12]">
-                        <option value="">{{periodo}}</option>
-                    </select>
-                </label>
                 <div class="bdc-toolbar" ng-if="isBdc">
                     <strong>{{ 'BDC.TITLE' | i18n }}</strong>
                     <label ng-if="bdc.inspectors.length > 1">{{ 'BDC.INSPECTION' | i18n }}

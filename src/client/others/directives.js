@@ -1753,6 +1753,41 @@ Application
         }
       };
     })
+    .directive('stacPeriod', function() {
+      return {
+        restrict: 'E',
+        scope: { config: '=', period: '<', onSeason: '&' },
+        template: `
+          <span class="imagery-source">
+            {{ 'STAC.SOURCE' | i18n }}
+            <span>{{ (config.mode === 'calibrated' ? 'STAC.CALIBRATED' : 'STAC.ORIGINAL') | i18n }}</span>
+          </span>
+          <div class="imagery-seasons">
+            <button type="button" ng-repeat="season in ['DRY', 'WET']"
+                    ng-attr-aria-pressed="{{!config.month && period === season}}"
+                    ng-click="choose(season)">{{ ('PERIODS.' + season) | i18n | lowercase }}</button>
+          </div>
+          <label class="imagery-month" ng-class="{selected: config.month}">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false">
+              <rect x="3" y="5" width="18" height="16" rx="2"></rect>
+              <path d="M7 3v4m10-4v4M3 10h18M7 14h2m4 0h2m-8 3h2"></path>
+            </svg>
+            <select ng-model="config.month" ng-attr-aria-label="{{ 'STAC.MONTH' | i18n }}"
+                    ng-change="onSeason({season: period, keepMonth: true})"
+                    ng-options="m as (('MONTHS.' + m) | i18n) for m in months">
+              <option value="">{{ 'STAC.MONTH' | i18n }}</option>
+            </select>
+          </label>
+        `,
+        link: function(scope) {
+          scope.months = Array.from({length: 12}, function(_, index) { return index + 1; });
+          scope.choose = function(season) {
+            scope.onSeason({season: season, keepMonth: false});
+          };
+        }
+      };
+    })
     .directive('visparamSelector', function() {
       return {
         template: `
@@ -1901,6 +1936,7 @@ Application
             <div class="visparam-buttons">
               <button ng-repeat="vp in visparams"
                       class="visparam-btn"
+                      ng-attr-aria-pressed="{{isSelected(vp)}}"
                       ng-class="{'active': isSelected(vp)}"
                       ng-click="selectVisparam(vp)"
                       type="button">

@@ -1190,3 +1190,120 @@ fieldset > .ee-mapbox.col-lg-12:first-child:last-child {
 .inspection-maps .leaflet-top {
   top: 32px !important;
 }
+
+.imagery-controls,
+.imagery-controls stac-period,
+.imagery-controls .imagery-source,
+.imagery-controls .imagery-seasons,
+.imagery-controls .imagery-month {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.imagery-controls {
+    flex-wrap: wrap;
+    gap: 10px 16px;
+    padding: 10px 12px;
+    color: #22374a;
+    background: #fff;
+    border-bottom: 1px solid #dce4ea;
+}
+.imagery-controls .imagery-title {
+    font-size: 17px;
+    font-weight: 600;
+}
+.imagery-controls stac-period {
+    margin-left: auto;
+    flex-wrap: wrap;
+}
+.imagery-controls .imagery-source {
+    font-size: 13px;
+    font-weight: 600;
+    color: #40596c;
+    margin-right: 6px;
+    flex-wrap: wrap;
+}
+.imagery-controls .imagery-source span {
+    background: #e3f4ee;
+    color: #16614d;
+    border-radius: 5px;
+    padding: 4px 8px;
+}
+.imagery-controls .imagery-profiles,
+.imagery-controls .visparam-section,
+.imagery-controls stac-period {
+    min-width: 0;
+    max-width: 100%;
+}
+.imagery-controls .visparam-buttons,
+.imagery-controls .imagery-seasons {
+    flex-wrap: wrap;
+    padding: 3px;
+    background: #edf2f6;
+    border-radius: 9px;
+    gap: 3px;
+    box-shadow: none;
+}
+.imagery-controls .visparam-btn,
+.imagery-controls .imagery-seasons button,
+.imagery-controls .imagery-month select {
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.4;
+    min-height: 34px;
+    margin: 0;
+    background: transparent;
+    border: none;
+    border-radius: 6px;
+    padding: 6px 11px;
+    color: #344e62;
+    cursor: pointer;
+    white-space: normal;
+}
+.imagery-controls .imagery-seasons button {
+    text-transform: capitalize;
+}
+.imagery-controls button:hover {
+    background: #dae6ef;
+}
+.imagery-controls .visparam-btn.active,
+.imagery-controls .visparam-btn.active:hover,
+.imagery-controls .imagery-seasons button[aria-pressed="true"] {
+    background: #17649b;
+    color: white;
+    box-shadow: none;
+}
+.imagery-controls .imagery-month {
+    position: relative;
+    margin: 0;
+}
+.imagery-controls .imagery-month svg {
+    position: absolute;
+    left: 11px;
+    color: #476176;
+    pointer-events: none;
+}
+.imagery-controls .imagery-month select {
+    min-height: 40px;
+    padding-left: 32px;
+    border: 1px solid #acbdcb;
+    background: #fff;
+}
+.imagery-controls .imagery-month.selected select {
+    color: #124f80;
+    background: #edf6ff;
+    border-color: #17649b;
+}
+.imagery-controls button:focus-visible,
+.imagery-controls select:focus-visible {
+    outline: 3px solid #155888;
+    outline-offset: 2px;
+}
+@media (max-width: 768px) {
+    .imagery-controls stac-period { margin-left: 0; }
+}
+@media (max-width: 560px) {
+    .imagery-controls .imagery-source { width: 100%; }
+    .imagery-controls .visparam-btn { flex: 1 1 42%; }
+}

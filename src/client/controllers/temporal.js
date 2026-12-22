@@ -464,13 +464,18 @@ Application.controller('temporalController', function ($rootScope, $scope, $loca
         // disparem o ciclo destroy/create das diretivas wms-map dentro da
         // janela de cleanup, o que expõe race conditions (TKT-000030).
         var changePeriodTimer = null;
-        $scope.changePeriod = function () {
+        $scope.changePeriod = function (season, keepMonth) {
             if (changePeriodTimer) {
                 $timeout.cancel(changePeriodTimer);
             }
+            if (season === $scope.period) {
+                if (!keepMonth && $scope.config.stac) $scope.config.stac.month = null;
+                return;
+            }
             changePeriodTimer = $timeout(function () {
                 changePeriodTimer = null;
-                var newPeriod = $scope.period === 'DRY' ? 'WET' : 'DRY';
+                if (season && $scope.config.stac) $scope.config.stac.month = null;
+                var newPeriod = season || ($scope.period === 'DRY' ? 'WET' : 'DRY');
                 var scrollPosition = window.pageYOffset || document.documentElement.scrollTop;
 
                 $scope.period = newPeriod;
