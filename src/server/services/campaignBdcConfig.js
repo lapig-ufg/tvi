@@ -18,8 +18,8 @@ function copyConfig(config) {
 }
 
 function normalizeBdcConfig(campaign) {
-    if (campaign?.imagerySource === 'stac') {
-        return { imagerySource: 'stac', stacVisualization: campaign.stacVisualization ?? 'original' };
+    if (campaign && campaign.imagerySource === 'stac') {
+        return { imagerySource: 'stac', stacVisualization: campaign.stacVisualization != null ? campaign.stacVisualization : 'original' };
     }
     if (!campaign || campaign.imagerySource !== 'bdc') return {};
     return { imagerySource: 'bdc', bdcConfig: copyConfig(campaign.bdcConfig) };
@@ -38,7 +38,7 @@ function validateBdcConfig(input, catalog, previous) {
     const protectedFields = source === 'bdc' || (previous && previous.imagerySource === 'bdc')
         ? ['imagerySource', 'bdcConfig', 'imageType', 'useDynamicMaps', 'wmsConfig'] : ['imagerySource', 'bdcConfig'];
     protectedFields.push('stacVisualization');
-    if (source === 'stac' || previous?.imagerySource === 'stac') {
+    if (source === 'stac' || (previous && previous.imagerySource) === 'stac') {
         protectedFields.push('imageType', 'useDynamicMaps', 'wmsConfig', 'visParams', 'defaultVisParam');
     }
     const dottedField = Object.keys(input).find(field => field.includes('.') && protectedFields.includes(field.split('.')[0]));
@@ -46,7 +46,7 @@ function validateBdcConfig(input, catalog, previous) {
     if (source === 'stac') {
         const sentinel = campaign.imageType === 'sentinel-2';
         if (!sentinel && campaign.imageType !== 'landsat') return invalid('imageType', 'Selecione Landsat ou Sentinel-2.');
-        if (campaign.useDynamicMaps !== true || campaign.wmsConfig?.enabled) {
+        if (campaign.useDynamicMaps !== true || (campaign.wmsConfig && campaign.wmsConfig.enabled)) {
             return invalid('useDynamicMaps', 'O STAC requer mapas dinâmicos e WMS desabilitado.');
         }
         const first = Number(campaign.initialYear), last = Number(campaign.finalYear);
@@ -56,13 +56,13 @@ function validateBdcConfig(input, catalog, previous) {
             ['landsat-tvi-true', 'landsat-tvi-agri', 'landsat-tvi-false', 'landsat-tvi-ndvi'];
         const profiles = campaign.visParams;
         if (!Array.isArray(profiles) || !profiles.length || profiles.some(p => !options.includes(p)) ||
-            new Set(profiles).size !== profiles.length || !profiles.includes(campaign.defaultVisParam ?? profiles[0])) {
+            new Set(profiles).size !== profiles.length || !profiles.includes(campaign.defaultVisParam != null ? campaign.defaultVisParam : profiles[0])) {
             return invalid('visParams', 'Selecione composições STAC compatíveis com o sensor e o perfil padrão.');
         }
-        const mode = campaign.stacVisualization ?? 'original';
+        const mode = campaign.stacVisualization != null ? campaign.stacVisualization : 'original';
         if (!['original', 'calibrated'].includes(mode)) return invalid('stacVisualization', 'Visualização STAC inválida.');
         return { value: { imagerySource: 'stac', stacVisualization: mode,
-            initialYear: first, finalYear: last, defaultVisParam: campaign.defaultVisParam ?? profiles[0] } };
+            initialYear: first, finalYear: last, defaultVisParam: campaign.defaultVisParam != null ? campaign.defaultVisParam : profiles[0] } };
     }
     if (source !== undefined && source !== null && source !== '' && source !== 'bdc') {
         return invalid('imagerySource', 'Fonte de imagens inválida.');
@@ -71,7 +71,7 @@ function validateBdcConfig(input, catalog, previous) {
         return invalid('imagerySource', 'O sensor CBERS requer a fonte de imagens BDC.');
     }
     if (source !== 'bdc') {
-        if (previous?.imagerySource === 'stac') return { value: { imagerySource: null } };
+        if ((previous && previous.imagerySource) === 'stac') return { value: { imagerySource: null } };
         return { value: previous && previous.bdcConfig
             ? { imagerySource: null, bdcConfig: copyConfig(previous.bdcConfig) } : {} };
     }

@@ -4,9 +4,9 @@ const axios = require('axios');
 
 function recipe(campaign, point, query) {
     const layer = {landsat: 'landsat', 'sentinel-2': 's2_harmonized'}[campaign.imageType];
-    const z = campaign.zoomLevel ?? 13;
+    const z = campaign.zoomLevel != null ? campaign.zoomLevel : 13;
     if (query.compare !== undefined && (query.compare !== '1' ||
-        campaign.wmsConfig?.enabled || campaign.imagerySource === 'bdc' || campaign.useDynamicMaps !== true ||
+        (campaign.wmsConfig && campaign.wmsConfig.enabled) || campaign.imagerySource === 'bdc' || campaign.useDynamicMaps !== true ||
         !Array.isArray(campaign.visParams) || !campaign.visParams.includes(query.visparam))) return null;
     const year = Number(query.year);
     const month = Number(query.month);
@@ -31,7 +31,7 @@ module.exports = function(app) {
         res.set('Cache-Control', 'private, no-store');
         const allowed = process.env.TVI_STAC_PILOT_CAMPAIGN;
         if (!allowed) return res.sendStatus(404);
-        if (!req.session?.admin?.superAdmin) return res.sendStatus(403);
+        if (!req.session || !req.session.admin || !req.session.admin.superAdmin) return res.sendStatus(403);
         try {
             const {campaign, point} = await context(req, req.params.pointId, allowed);
             if (campaign._id !== allowed || point.campaign !== allowed) return res.sendStatus(404);
@@ -40,7 +40,7 @@ module.exports = function(app) {
             const url = new URL(tile.path, app.config.tilesApi.baseUrl);
             if (url.protocol !== 'https:' || url.username || url.password) return res.sendStatus(503);
             const auth = await app.services.tilesApiService.getAuthFromRequest(req);
-            if (!auth?.username || !auth.password) return res.sendStatus(403);
+            if (!auth || !auth.username || !auth.password) return res.sendStatus(403);
             const reply = await axios.get(url.href, {
                 headers: req.query.compare === '1' ? {'X-STAC-Source': 'microsoft'} : {},
                 params: tile.params, auth, responseType: 'arraybuffer',

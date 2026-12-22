@@ -1216,7 +1216,7 @@ module.exports = function(app) {
         const allowed = process.env.TVI_STAC_PILOT_CAMPAIGN;
         return allowed && campaign._id === allowed && ['landsat', 'sentinel-2'].includes(campaign.imageType) &&
             campaign.useDynamicMaps === true && campaign.imagerySource !== 'bdc' &&
-            !campaign.wmsConfig?.enabled ? {stacPilot: true} : {};
+            !(campaign.wmsConfig && campaign.wmsConfig.enabled) ? {stacPilot: true} : {};
     }
 
 	Points.getPointByFilterAdmin = async function(request, response) {
